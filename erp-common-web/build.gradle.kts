@@ -31,6 +31,7 @@ dependencies {
     annotationProcessor(platform(springBootBom))
     annotationProcessor("org.projectlombok:lombok")
 
+    testImplementation("org.springframework.boot:spring-boot-starter-validation")
     testImplementation("org.springframework.boot:spring-boot-starter-webmvc-test")
     testCompileOnly("org.projectlombok:lombok")
     testAnnotationProcessor(platform(springBootBom))

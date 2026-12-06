@@ -1,7 +1,9 @@
 package com.preber.erpcommon.web.response;
 
-import com.preber.erpcommon.web.exception.GlobalExceptionHandler;
-import com.preber.erpcommon.web.testdomain.TestResourceController;
+import com.preber.erpcommon.web.autoconfigure.ErpCommonWebAutoConfiguration;
+import com.preber.erpcommon.web.exception.ErrorCode;
+import com.preber.erpcommon.web.fixture.TestResourceController;
+import com.preber.erpcommon.web.fixture.TestResourceController.TestResourceErrorCode;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -24,8 +26,8 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
-@SpringJUnitWebConfig(ErpResponseMvcTests.WebConfig.class)
-class ErpResponseMvcTests {
+@SpringJUnitWebConfig(ErpResponseIntegrationTest.WebConfig.class)
+class ErpResponseIntegrationTest {
 
     @Autowired
     private WebApplicationContext context;
@@ -46,7 +48,9 @@ class ErpResponseMvcTests {
                                 """))
                 .andExpect(status().isCreated())
                 .andExpect(jsonPath("$.status").value(201))
-                .andExpect(jsonPath("$.data.count").value(3));
+                .andExpect(jsonPath("$.data.count").value(3))
+                .andExpect(jsonPath("$.code").doesNotHaveJsonPath())
+                .andExpect(jsonPath("$.message").doesNotHaveJsonPath());
     }
 
     @Test
@@ -59,19 +63,36 @@ class ErpResponseMvcTests {
     }
 
     @Test
-    @DisplayName("비즈니스 예외의 도메인 에러 코드와 메시지를 반환한다")
+    @DisplayName("비즈니스 예외에 전달한 상태와 에러 코드 및 메시지를 반환한다")
     void returnsTheOriginalDomainErrorCodeForABusinessException() throws Exception {
+        ErrorCode errorCode = TestResourceErrorCode.TEST_RESOURCE_NOT_FOUND;
+        int expectedStatus = errorCode.getStatus().value();
+
         mvc.perform(get("/test-resources/missing"))
-                .andExpect(status().isNotFound())
-                .andExpect(jsonPath("$.status").value(404))
-                .andExpect(jsonPath("$.code").value("TEST_RESOURCE_NOT_FOUND"))
-                .andExpect(jsonPath("$.message").value("테스트 리소스를 찾을 수 없습니다."))
+                .andExpect(status().is(expectedStatus))
+                .andExpect(jsonPath("$.status").value(expectedStatus))
+                .andExpect(jsonPath("$.code").value(errorCode.getCode()))
+                .andExpect(jsonPath("$.message").value(errorCode.getMessage()))
                 .andExpect(jsonPath("$.data").doesNotHaveJsonPath())
                 .andExpect(jsonPath("$.errors").doesNotHaveJsonPath());
     }
 
+    @Test
+    @DisplayName("요청 본문 검증에 실패하면 HTTP 400과 필드별 오류를 반환한다")
+    void returnsFieldErrorsWhenRequestValidationFails() throws Exception {
+        mvc.perform(post("/test-resources").contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"name": "", "count": 3}
+                                """))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.status").value(400))
+                .andExpect(jsonPath("$.code").value("INVALID_INPUT_VALUE"))
+                .andExpect(jsonPath("$.errors[0].field").value("name"))
+                .andExpect(jsonPath("$.errors[0].reason").value("테스트 리소스 이름을 입력해 주세요."));
+    }
+
     @Configuration(proxyBeanMethods = false)
     @EnableWebMvc
-    @Import({GlobalExceptionHandler.class, ErpResponseAdvice.class, TestResourceController.class})
+    @Import({ErpCommonWebAutoConfiguration.class, TestResourceController.class})
     static class WebConfig {}
 }
