@@ -1,4 +1,4 @@
-package com.perber.erpcommon.security.exception;
+package com.preber.erpcommon.security.exception;
 
 import com.preber.erpcommon.web.exception.ErrorCode;
 import lombok.Getter;
