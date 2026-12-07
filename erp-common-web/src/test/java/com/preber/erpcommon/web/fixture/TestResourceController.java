@@ -1,8 +1,10 @@
-package com.preber.erpcommon.web.testdomain;
+package com.preber.erpcommon.web.fixture;
 
 import com.preber.erpcommon.web.exception.BusinessException;
 import com.preber.erpcommon.web.exception.ErrorCode;
 import com.preber.erpcommon.web.response.ErpResponse;
+import jakarta.validation.Valid;
+import jakarta.validation.constraints.NotBlank;
 import lombok.Getter;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
@@ -18,7 +20,7 @@ import org.springframework.web.bind.annotation.RestController;
 public class TestResourceController {
 
     @PostMapping
-    ErpResponse<TestResourceRequest> create(@RequestBody TestResourceRequest request) {
+    ErpResponse<TestResourceRequest> create(@Valid @RequestBody TestResourceRequest request) {
         return ErpResponse.created(request);
     }
 
@@ -29,14 +31,16 @@ public class TestResourceController {
 
     @GetMapping("/missing")
     ErpResponse<TestResourceRequest> missing() {
-        throw TestResourceException.of(TestResourceErrorCode.TEST_RESOURCE_NOT_FOUND);
+        throw new TestResourceException(TestResourceErrorCode.TEST_RESOURCE_NOT_FOUND);
     }
 
-    record TestResourceRequest(String name, long count) {}
+    record TestResourceRequest(
+            @NotBlank(message = "테스트 리소스 이름을 입력해 주세요.") String name,
+            long count) {}
 
     @Getter
     @RequiredArgsConstructor
-    private enum TestResourceErrorCode implements ErrorCode {
+    public enum TestResourceErrorCode implements ErrorCode {
         TEST_RESOURCE_NOT_FOUND(HttpStatus.NOT_FOUND, "TEST_RESOURCE_NOT_FOUND", "테스트 리소스를 찾을 수 없습니다.");
 
         private final HttpStatus status;
@@ -48,10 +52,6 @@ public class TestResourceController {
 
         private TestResourceException(TestResourceErrorCode errorCode) {
             super(errorCode);
-        }
-
-        private static TestResourceException of(TestResourceErrorCode errorCode) {
-            return new TestResourceException(errorCode);
         }
     }
 }
