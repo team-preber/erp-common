@@ -26,8 +26,8 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
-@SpringJUnitWebConfig(ErpResponseIntegrationTest.WebConfig.class)
-class ErpResponseIntegrationTest {
+@SpringJUnitWebConfig(ErpResponseMvcTest.WebConfig.class)
+class ErpResponseMvcTest {
 
     @Autowired
     private WebApplicationContext context;
