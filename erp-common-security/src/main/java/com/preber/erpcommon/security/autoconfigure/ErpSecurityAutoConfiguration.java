@@ -3,6 +3,7 @@ package com.preber.erpcommon.security.autoconfigure;
 import com.preber.erpcommon.security.config.ErpSecurityProperties;
 import com.preber.erpcommon.security.handler.ErpAccessDeniedHandler;
 import com.preber.erpcommon.security.handler.ErpAuthenticationEntryPoint;
+import com.preber.erpcommon.security.handler.ErpSecurityExceptionHandler;
 import org.springframework.boot.autoconfigure.AutoConfiguration;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnMissingBean;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnWebApplication;
@@ -10,6 +11,7 @@ import org.springframework.boot.context.properties.EnableConfigurationProperties
 import org.springframework.boot.security.autoconfigure.web.servlet.ServletWebSecurityAutoConfiguration;
 import org.springframework.boot.security.oauth2.server.resource.autoconfigure.web.OAuth2ResourceServerWebSecurityAutoConfiguration;
 import org.springframework.context.annotation.Bean;
+import org.springframework.context.annotation.Import;
 import org.springframework.security.config.annotation.method.configuration.EnableMethodSecurity;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
 import org.springframework.security.config.annotation.web.configurers.AbstractHttpConfigurer;
@@ -29,6 +31,7 @@ import tools.jackson.databind.json.JsonMapper;
 })
 @ConditionalOnWebApplication(type = ConditionalOnWebApplication.Type.SERVLET)
 @EnableConfigurationProperties(ErpSecurityProperties.class)
+@Import(ErpSecurityExceptionHandler.class) // SecurityExceptionHandler 등록
 @EnableMethodSecurity // 서비스에서 @PreAuthorize 사용하도록
 public class ErpSecurityAutoConfiguration {
 
