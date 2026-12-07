@@ -4,4 +4,4 @@ plugins {
 
 rootProject.name = "erp-common"
 
-include(":erp-common-web", "erp-common-security")
+include(":erp-common-web", ":erp-common-security")

@@ -13,6 +13,8 @@ dependencies {
     api(project(":erp-common-web"))
     api("org.springframework.boot:spring-boot-starter-security-oauth2-resource-server")
 
+    implementation("tools.jackson.core:jackson-databind")   // 버전은 Boot BOM이 관리
+
     compileOnly("org.projectlombok:lombok")
     annotationProcessor(platform(springBootBom))
     annotationProcessor("org.projectlombok:lombok")
@@ -22,5 +24,7 @@ dependencies {
     testImplementation("org.springframework.boot:spring-boot-starter-security-test")
     testRuntimeOnly("org.junit.platform:junit-platform-launcher")
 }
+
+
 
 tasks.withType<Test> { useJUnitPlatform() }
