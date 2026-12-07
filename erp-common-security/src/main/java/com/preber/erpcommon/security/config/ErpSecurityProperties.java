@@ -12,5 +12,7 @@ import java.util.List;
 public record ErpSecurityProperties (
         @DefaultValue({"/actuator/health/**"})
         List<String> permitPaths,
-        @DefaultValue("role") String roleClaim
+        @DefaultValue("role")
+        String roleClaim,
+        String issuer // 토큰 iss 검증값
 ) {}

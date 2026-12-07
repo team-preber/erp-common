@@ -6,6 +6,7 @@ import com.preber.erpcommon.security.handler.ErpAuthenticationEntryPoint;
 import com.preber.erpcommon.security.handler.ErpSecurityExceptionHandler;
 import org.springframework.boot.autoconfigure.AutoConfiguration;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnMissingBean;
+import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnWebApplication;
 import org.springframework.boot.context.properties.EnableConfigurationProperties;
 import org.springframework.boot.security.autoconfigure.web.servlet.ServletWebSecurityAutoConfiguration;
@@ -16,6 +17,9 @@ import org.springframework.security.config.annotation.method.configuration.Enabl
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
 import org.springframework.security.config.annotation.web.configurers.AbstractHttpConfigurer;
 import org.springframework.security.config.http.SessionCreationPolicy;
+import org.springframework.security.oauth2.core.OAuth2TokenValidator;
+import org.springframework.security.oauth2.jwt.Jwt;
+import org.springframework.security.oauth2.jwt.JwtIssuerValidator;
 import org.springframework.security.oauth2.server.resource.authentication.JwtAuthenticationConverter;
 import org.springframework.security.oauth2.server.resource.authentication.JwtGrantedAuthoritiesConverter;
 import org.springframework.security.web.SecurityFilterChain;
@@ -31,7 +35,7 @@ import tools.jackson.databind.json.JsonMapper;
 })
 @ConditionalOnWebApplication(type = ConditionalOnWebApplication.Type.SERVLET)
 @EnableConfigurationProperties(ErpSecurityProperties.class)
-@Import(ErpSecurityExceptionHandler.class) // SecurityExceptionHandler 등록
+@Import(ErpSecurityExceptionHandler.class) // SecurityExceptionHandler 등값
 @EnableMethodSecurity // 서비스에서 @PreAuthorize 사용하도록
 public class ErpSecurityAutoConfiguration {
 
@@ -74,5 +78,15 @@ public class ErpSecurityAutoConfiguration {
                         .authenticationEntryPoint(entryPoint)
                         .accessDeniedHandler(deniedHandler));
         return http.build();
+    }
+
+
+    /**
+     * 검증모듈이 JWT를 검증 할 때 issuer 검증기 Bean을 제공함으로써 우리 서비스의 Auth/UserService가 발급한 사실까지 검증
+     */
+    @Bean
+    @ConditionalOnProperty("erp.security.issuer")
+    OAuth2TokenValidator<Jwt> erpIssuerValidator(ErpSecurityProperties props) {
+        return new JwtIssuerValidator(props.issuer());
     }
 }
