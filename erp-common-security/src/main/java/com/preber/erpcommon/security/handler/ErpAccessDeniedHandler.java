@@ -20,7 +20,7 @@ public class ErpAccessDeniedHandler implements AccessDeniedHandler {
     private final JsonMapper jsonMapper;
 
     @Override
-    public handle(HttpServletRequest request, HttpServletResponse response,
+    public void handle(HttpServletRequest request, HttpServletResponse response,
                   AccessDeniedException accessDeniedException) throws IOException {
         response.setStatus(HttpStatus.FORBIDDEN.value());
         response.setContentType(MediaType.APPLICATION_JSON_VALUE);
