@@ -8,8 +8,6 @@ import org.springframework.context.annotation.Import;
 import org.springframework.jdbc.core.JdbcTemplate;
 import static org.assertj.core.api.Assertions.assertThat;
 
-import static org.junit.jupiter.api.Assertions.*;
-
 @SpringBootTest
 @Import(PostgresContainerConfig.class)
 class PostgresContainerConfigTest {

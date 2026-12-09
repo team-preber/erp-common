@@ -5,6 +5,7 @@ import org.testcontainers.utility.DockerImageName;
 // 컨테이너들의 이미지 버전을 모아 관리하는 클래스
 public final class ContainerImages {
 
+    // RDS 마이너 버전 확정 후 17.X 버전으로 고정
     public static final DockerImageName POSTGRES = DockerImageName.parse("postgres:17");
 
     private ContainerImages() {
