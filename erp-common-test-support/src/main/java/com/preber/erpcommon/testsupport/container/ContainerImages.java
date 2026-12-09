@@ -7,7 +7,7 @@ public class ContainerImages {
 
     public static final DockerImageName POSTGRES = DockerImageName.parse("postgres:17");
 
-    private ContainerImages() {
+    private final ContainerImages() {
 
     }
 }
