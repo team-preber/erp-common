@@ -31,15 +31,15 @@ public class ErpSecurityExceptionHandler {
     private final AuthenticationEntryPoint bearerEntryPoint = new BearerTokenAuthenticationEntryPoint();
 
     @ExceptionHandler(AccessDeniedException.class)
-    public ErpResponse<Void>handleAccessDenied(AccessDeniedException ex, HttpServletRequest request, HttpServletResponse response) throws IOException, ServletException {
+    public ErpResponse<Void> handleAccessDenied(AccessDeniedException ex,
+                                                HttpServletRequest request,
+                                                HttpServletResponse response) throws IOException, ServletException {
         Authentication authentication = SecurityContextHolder.getContext().getAuthentication();
 
         if (authentication == null || trustResolver.isAnonymous(authentication)) {
             // 익명처리 -> 401응답
             AuthenticationException authEx = new InsufficientAuthenticationException(ex.getMessage(), ex);
-
             bearerEntryPoint.commence(request, response, authEx);
-
             return ErpResponse.failure(AuthErrorCode.UNAUTHORIZED);
         }
         // 인증에는 성공했지만 권한 부족 -> 403응답(헤더 없음)
@@ -53,22 +53,4 @@ public class ErpSecurityExceptionHandler {
         bearerEntryPoint.commence(request, response, ex);
         return ErpResponse.failure(AuthErrorCode.UNAUTHORIZED);
     }
-
-
-    @ExceptionHandler(AccessDeniedException.class)
-    public ErpResponse<Void> handleAccessDenied() {
-        Authentication authentication = SecurityContextHolder.getContext().getAuthentication();
-
-        if (authentication == null || trustResolver.isAnonymous(authentication)) {
-            // 익명 처리 -> 401 응답
-            return ErpResponse.failure(AuthErrorCode.UNAUTHORIZED);
-        }
-        // 인증에는 성공했지만 권한 부족 -> 403응답
-        return ErpResponse.failure(AuthErrorCode.ACCESS_DENIED);
-    }
-    @ExceptionHandler(AuthenticationException.class)
-    public ErpResponse<Void> handleAuthentication() {
-        return ErpResponse.failure(AuthErrorCode.UNAUTHORIZED);
-    }
-
 }
