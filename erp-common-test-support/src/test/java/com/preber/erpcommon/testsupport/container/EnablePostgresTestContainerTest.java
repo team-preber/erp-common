@@ -4,16 +4,26 @@ import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
-import org.springframework.context.annotation.Import;
 import org.springframework.jdbc.core.JdbcTemplate;
+import org.testcontainers.postgresql.PostgreSQLContainer;
+
 import static org.assertj.core.api.Assertions.assertThat;
 
 @SpringBootTest
-@Import(PostgresContainerConfig.class)
-class PostgresContainerConfigTest {
+@EnablePostgresTestContainer
+class EnablePostgresTestContainerTest {
+
+    @Autowired
+    private PostgreSQLContainer postgresContainer;
 
     @Autowired
     private JdbcTemplate jdbcTemplate;
+
+    @Test
+    @DisplayName("어노테이션만으로 PostgreSQL 컨테이너가 등록되고 실행된다")
+    void registerContainerByAnnotation() {
+        assertThat(postgresContainer.isRunning()).isTrue();
+    }
 
     @Test
     @DisplayName("컨테이너 DB에 연결된다")
