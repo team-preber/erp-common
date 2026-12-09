@@ -17,6 +17,11 @@ import org.springframework.util.StringUtils;
 
 import java.util.List;
 
+/**
+ * 모든 서비스에 같은 형태의 OpenAPI 문서를 제공
+ * ConditionalOnClass(OpenAPI.class) 설정을 통해 springdoc이 없는 서비스에서
+ * 예외처리, 응답 설정 등을 유지하기 위해 클래스 분리
+ */
 @AutoConfiguration
 @ConditionalOnWebApplication(type = ConditionalOnWebApplication.Type.SERVLET)
 // 서비스가 spring doc을 선언했을때만 동작하도록
@@ -28,7 +33,7 @@ public class ErpSwaggerAutoConfiguration {
     public static final String BEARER_SCHEME = "bearerAuth";
 
     @Bean
-    // 서비스에서 OpenAPI Beam을 직접 정의하면 해당 서비스를 우선하고 이 설정을 무시
+    // 서비스에서 OpenAPI Bean을 직접 정의하면 해당 서비스를 우선하고 이 설정을 무시
     @ConditionalOnMissingBean
     public OpenAPI erpOpenApi(ErpSwaggerProperties properties) {
         OpenAPI openApi = new OpenAPI()

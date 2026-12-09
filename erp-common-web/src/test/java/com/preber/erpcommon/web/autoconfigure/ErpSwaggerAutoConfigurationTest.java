@@ -80,4 +80,4 @@ class ErpSwaggerAutoConfigurationTest {
         runner.withClassLoader(new FilteredClassLoader(OpenAPI.class))
                 .run(context -> assertThat(context).doesNotHaveBean(OpenAPI.class));
     }
-}
+}가

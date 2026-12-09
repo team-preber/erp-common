@@ -32,7 +32,7 @@ dependencies {
     implementation("org.slf4j:slf4j-api")
     // springdoc을 설정만 하도록 compileOnly로 주입
     compileOnly("org.springdoc:springdoc-openapi-starter-webmvc-api:${springdocVersion}")
-    // 자동설정 테스트에서는 실제 클래스가 필요하므로 testImple로 주입
+    // 자동설정 테스트에서는 실제 클래스가 필요하므로 testImplementation으로 추가
     testImplementation("org.springdoc:springdoc-openapi-starter-webmvc-api:${springdocVersion}")
     compileOnly("org.projectlombok:lombok")
     annotationProcessor(platform(springBootBom))
