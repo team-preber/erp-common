@@ -28,7 +28,7 @@ class PostgresContainerConfigTest {
     @Test
     @DisplayName("운영과 같은 메이저 버전을 사용한다(버전 검증)")
     void useSameVersionWithProd() {
-        String version = jdbcTemplate.queryForObject("show sever_version", String.class);
+        String version = jdbcTemplate.queryForObject("show server_version", String.class);
 
         assertThat(version).startsWith("17");
     }
