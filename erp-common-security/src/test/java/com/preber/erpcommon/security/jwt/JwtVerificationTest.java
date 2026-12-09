@@ -20,8 +20,7 @@ import java.time.Instant;
 import static com.preber.erpcommon.security.fixture.TestTokenFactory.AUDIENCE;
 import static com.preber.erpcommon.security.fixture.TestTokenFactory.ISSUER;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
-import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
-import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
 
 /**
  * JwtDecoder를 mock하지 않고 실제 검증 → 운영과 같은 Boot 설정(공개키 파일, iss, aud)으로 진짜 RS256 검증.
@@ -104,6 +103,17 @@ class JwtVerificationTest {
         mockMvc.perform(get("/api/v1/test").header(HttpHeaders.AUTHORIZATION, "Bearer not-a-jwt"))
                 .andExpect(status().isUnauthorized())
                 .andExpect(jsonPath("$.code").value("UNAUTHORIZED"));
+    }
+
+    @Test
+    @DisplayName("검증에 실패하면 WWW-Authenticate 헤더에 invalid_token을 담는다")
+    void invalidTokenHasChallengeHeader() throws Exception {
+        String forged = TestTokenFactory.fromRandomKeys().validToken("USER");
+
+        mockMvc.perform(get("/api/v1/test").header(HttpHeaders.AUTHORIZATION, bearer(forged)))
+                .andExpect(status().isUnauthorized())
+                .andExpect(header().string(HttpHeaders.WWW_AUTHENTICATE,
+                        org.hamcrest.Matchers.containsString("error=\"invalid_token\"")));
     }
 
     private String bearer(String token) {
