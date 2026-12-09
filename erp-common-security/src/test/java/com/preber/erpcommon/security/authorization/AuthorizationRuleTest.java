@@ -43,7 +43,7 @@ class AuthorizationRuleTest {
     }
 
     @Test
-    @DisplayName("토큰 없이 보호된 API를 호출하면 401")
+    @DisplayName("토큰 없이 보호된 API를 호출하면 401응답을 반환한다.")
     void unauthorizedWithoutToken() throws Exception {
         mockMvc.perform(get("/api/v1/test"))
                 .andExpect(status().isUnauthorized())
@@ -52,7 +52,7 @@ class AuthorizationRuleTest {
     }
 
     @Test
-    @DisplayName("permit-paths 경로는 토큰 없이 200")
+    @DisplayName("permit-paths 경로는 토큰 없이 200응답을 반환한다.")
     void permitPathWithoutToken() throws Exception {
         mockMvc.perform(get("/api/v1/public/ping"))
                 .andExpect(status().isOk())
@@ -60,14 +60,14 @@ class AuthorizationRuleTest {
     }
 
     @Test
-    @DisplayName("인증된 사용자는 일반 API 200")
+    @DisplayName("인증된 사용자는 일반 API 200응답을 반환한다.")
     void authenticatedUser() throws Exception {
         mockMvc.perform(get("/api/v1/test").with(jwt().authorities(new SimpleGrantedAuthority("ROLE_USER"))))
                 .andExpect(status().isOk());
     }
 
     @Test
-    @DisplayName("ADMIN이 아니면 /api/v1/admin/** 는 403")
+    @DisplayName("ADMIN이 아니면 /api/v1/admin/** 는 403응답을 반환한다.")
     void adminPathForbiddenForUser() throws Exception {
         mockMvc.perform(get("/api/v1/admin/test").with(jwt().authorities(new SimpleGrantedAuthority("ROLE_USER"))))
                 .andExpect(status().isForbidden())
@@ -75,14 +75,14 @@ class AuthorizationRuleTest {
     }
 
     @Test
-    @DisplayName("ADMIN은 /api/v1/admin/** 200")
+    @DisplayName("ADMIN은 /api/v1/admin/** 200응답을 반환한다.")
     void adminPathAllowedForAdmin() throws Exception {
         mockMvc.perform(get("/api/v1/admin/test").with(jwt().authorities(new SimpleGrantedAuthority("ROLE_ADMIN"))))
                 .andExpect(status().isOk());
     }
 
     @Test
-    @DisplayName("@PreAuthorize 거부는 500이 아니라 403")
+    @DisplayName("@PreAuthorize 거부는 500이 아니라 403응답을 반환한다.")
     void methodSecurityDeniedIs403() throws Exception {
         mockMvc.perform(get("/api/v1/method-secured").with(jwt().authorities(new SimpleGrantedAuthority("ROLE_USER"))))
                 .andExpect(status().isForbidden())
@@ -91,7 +91,7 @@ class AuthorizationRuleTest {
     }
 
     @Test
-    @DisplayName("@PreAuthorize 통과 시 200")
+    @DisplayName("@PreAuthorize 통과 시 200응답을 반환한다.")
     void methodSecurityAllowed() throws Exception {
         mockMvc.perform(get("/api/v1/method-secured").with(jwt().authorities(new SimpleGrantedAuthority("ROLE_ADMIN"))))
                 .andExpect(status().isOk());

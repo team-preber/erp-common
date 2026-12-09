@@ -31,7 +31,7 @@ public class SwaggerPermitDisabledTest {
     private JwtDecoder jwtDecoder;
 
     @Test
-    @DisplayName("permit-swagger = false이면 Swagger 문서 경로도 토큰이 없으면 401처리")
+    @DisplayName("permit-swagger = false이면 Swagger 문서 경로도 토큰이 없으면 401응답을 반환한다.")
     void swaggerPathRequiresTokenWhenDisabled() throws Exception {
         mockMvc.perform(get("/v3/api-docs/test")).andExpect(status().isUnauthorized())
                 .andExpect(jsonPath("$.code").value("UNAUTHORIZED"));
