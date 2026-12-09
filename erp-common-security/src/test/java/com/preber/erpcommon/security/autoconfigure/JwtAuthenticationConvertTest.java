@@ -20,7 +20,7 @@ class JwtAuthenticationConvertTest {
     @DisplayName("role Claim을 ROLE_접두사가 붙은 권한으로 변환한다.")
     void convertRoleClaimToAuthority() {
         JwtAuthenticationConverter converter =
-                config.jwtAuthenticationConverter(new ErpSecurityProperties(List.of(), "role", null));
+                config.jwtAuthenticationConverter(new ErpSecurityProperties(List.of(), "role", null, true));
 
         AbstractAuthenticationToken authentication = converter.convert(jwtWithClaim("role","ADMIN"));
 
@@ -32,7 +32,7 @@ class JwtAuthenticationConvertTest {
     @DisplayName("Claim 이름을 프로퍼티로 바꿀 수 있다.")
     void usersConfiguredClaimName() {
         JwtAuthenticationConverter converter =
-                config.jwtAuthenticationConverter(new ErpSecurityProperties(List.of(), "roles" ,null));
+                config.jwtAuthenticationConverter(new ErpSecurityProperties(List.of(), "roles" ,null, true));
 
         AbstractAuthenticationToken authentication =
                 converter.convert(jwtWithClaim("roles", List.of("ADMIN","USER")));
@@ -44,7 +44,7 @@ class JwtAuthenticationConvertTest {
     @DisplayName("role claim이 없으면 권한이 비어있다")
     void noAuthoritiesWithoutRoleClaim() {
         JwtAuthenticationConverter converter =
-                config.jwtAuthenticationConverter(new ErpSecurityProperties(List.of(), "role", null));
+                config.jwtAuthenticationConverter(new ErpSecurityProperties(List.of(), "role", null,true));
 
         AbstractAuthenticationToken authentication = converter.convert(jwtWithClaim("other", "x"));
 

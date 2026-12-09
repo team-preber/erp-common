@@ -8,6 +8,12 @@ import org.springframework.web.bind.annotation.RestController;
 @RestController
 public class TestSecuredController {
 
+    // OpenApi 문서 인가 허용 테스트
+    @GetMapping("/v3/api-docs/test")
+    public ErpResponse<String> apiDocs() {
+        return ErpResponse.ok("docs");
+    }
+
     @GetMapping("/api/v1/public/ping")
     public ErpResponse<String> publicPing() {
         return ErpResponse.ok("public");

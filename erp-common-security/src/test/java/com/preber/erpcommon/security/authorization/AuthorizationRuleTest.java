@@ -36,6 +36,13 @@ class AuthorizationRuleTest {
     private JwtDecoder jwtDecoder; // 체인 구성에만 필요, jwt()를 쓰면 호출되지 않는다
 
     @Test
+    @DisplayName("Swagger 문서 경로는 기본으로 토큰 없이 200 (permit-swagger 기본값 true)")
+    void swaggerPathPermittedByDefault() throws Exception {
+        mockMvc.perform(get("/v3/api-docs/test"))
+                .andExpect(status().isOk());
+    }
+
+    @Test
     @DisplayName("토큰 없이 보호된 API를 호출하면 401")
     void unauthorizedWithoutToken() throws Exception {
         mockMvc.perform(get("/api/v1/test"))

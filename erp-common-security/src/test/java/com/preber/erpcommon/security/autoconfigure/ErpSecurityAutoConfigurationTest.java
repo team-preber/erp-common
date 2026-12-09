@@ -14,6 +14,7 @@ import org.springframework.boot.test.context.runner.WebApplicationContextRunner;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
+import org.springframework.security.oauth2.core.OAuth2TokenValidator;
 import org.springframework.security.oauth2.jwt.JwtDecoder;
 import org.springframework.security.oauth2.server.resource.authentication.JwtAuthenticationConverter;
 import org.springframework.security.web.SecurityFilterChain;
@@ -54,6 +55,8 @@ class ErpSecurityAutoConfigurationTest {
             ErpSecurityProperties props = context.getBean(ErpSecurityProperties.class);
             assertThat(props.roleClaim()).isEqualTo("role");
             assertThat(props.permitPaths()).containsExactly("/actuator/health/**");
+            assertThat(props.permitSwagger()).isTrue();
+            assertThat(props.issuer()).isNull();
         });
     }
 
@@ -68,6 +71,19 @@ class ErpSecurityAutoConfigurationTest {
                     assertThat(props.roleClaim()).isEqualTo("roles");
                     assertThat(props.permitPaths()).containsExactly("/api/v1/auth/login", "/api/v1/auth/refresh");
                 });
+    }
+
+    @Test
+    @DisplayName("erp.security.issuer가 있으면 issuer 검증기 Bean이 등록된다")
+    void registersIssuerValidatorWhenIssuerConfigured() {
+        runner.withPropertyValues("erp.security.issuer=erp-auth")
+                .run(context -> assertThat(context).hasSingleBean(OAuth2TokenValidator.class));
+    }
+
+    @Test
+    @DisplayName("erp.security.issuer가 없으면 issuer 검증기 Bean이 없다")
+    void noIssuerValidatorWithoutIssuer() {
+        runner.run(context -> assertThat(context).doesNotHaveBean(OAuth2TokenValidator.class));
     }
 
     @Test
