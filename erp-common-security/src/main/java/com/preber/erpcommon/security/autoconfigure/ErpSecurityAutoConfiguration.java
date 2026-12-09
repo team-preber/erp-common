@@ -25,6 +25,9 @@ import org.springframework.security.oauth2.server.resource.authentication.JwtGra
 import org.springframework.security.web.SecurityFilterChain;
 import tools.jackson.databind.json.JsonMapper;
 
+import java.util.ArrayList;
+import java.util.List;
+
 
 // 서비스 spring boot의 기본 보안 설정보다 먼저 등록하여 이 서브 모듈의 필터체인이 최 상단에 위치하도록 설정
 @AutoConfiguration(before = {
@@ -38,6 +41,10 @@ import tools.jackson.databind.json.JsonMapper;
 @Import(ErpSecurityExceptionHandler.class) // SecurityExceptionHandler 등값
 @EnableMethodSecurity // 서비스에서 @PreAuthorize 사용하도록
 public class ErpSecurityAutoConfiguration {
+
+    // Gateway가 서비스별 OpenAPI 문서를 모아갈 때 토큰 없이 열어둘 경로 리스트
+    static final List<String> SWAGGER_PATHS = List.of("/v2/api-docs/**", "/swagger-ui/**", "/swagger-ui.html");
+
 
     @Bean
     @ConditionalOnMissingBean
@@ -62,11 +69,17 @@ public class ErpSecurityAutoConfiguration {
         ErpAuthenticationEntryPoint entryPoint = new ErpAuthenticationEntryPoint(jsonMapper);
         ErpAccessDeniedHandler deniedHandler = new ErpAccessDeniedHandler(jsonMapper);
 
+        List<String> permitPaths = new ArrayList<>(props.permitPaths());
+        if (props.permitSwagger()) {
+            permitPaths.addAll(SWAGGER_PATHS);
+        }
+
         http.csrf(AbstractHttpConfigurer::disable)
                 .httpBasic(AbstractHttpConfigurer::disable)
                 .formLogin(AbstractHttpConfigurer::disable)
                 .sessionManagement(s -> s.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
                 .authorizeHttpRequests(auth -> auth
+                        .requestMatchers(permitPaths.toArray(String[]::new)).permitAll()
                         .requestMatchers(props.permitPaths().toArray(String[]::new)).permitAll()
                         .requestMatchers("/api/v1/admin/**").hasRole("ADMIN")
                         .anyRequest().authenticated())

@@ -14,5 +14,7 @@ public record ErpSecurityProperties (
         List<String> permitPaths,
         @DefaultValue("role")
         String roleClaim,
-        String issuer // 토큰 iss 검증값
+        String issuer, // 토큰 iss 검증값
+        @DefaultValue("true")
+        boolean permitSwagger // 이 값이 true일 경우 Swagger 문서 경로를 토큰 없이 허용함
 ) {}
