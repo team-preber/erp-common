@@ -12,7 +12,7 @@ import java.util.List;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-public class JwtAuthenticationConvertTest {
+class JwtAuthenticationConvertTest {
 
     private final ErpSecurityAutoConfiguration config = new ErpSecurityAutoConfiguration();
 
