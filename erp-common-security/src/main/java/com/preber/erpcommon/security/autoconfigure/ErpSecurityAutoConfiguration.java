@@ -4,6 +4,7 @@ import com.preber.erpcommon.security.config.ErpSecurityProperties;
 import com.preber.erpcommon.security.handler.ErpAccessDeniedHandler;
 import com.preber.erpcommon.security.handler.ErpAuthenticationEntryPoint;
 import com.preber.erpcommon.security.handler.ErpSecurityExceptionHandler;
+import jakarta.servlet.DispatcherType;
 import org.springframework.boot.autoconfigure.AutoConfiguration;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnMissingBean;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
@@ -79,6 +80,7 @@ public class ErpSecurityAutoConfiguration {
                 .formLogin(AbstractHttpConfigurer::disable)
                 .sessionManagement(s -> s.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
                 .authorizeHttpRequests(auth -> auth
+                        .dispatcherTypeMatchers(DispatcherType.ERROR).permitAll()
                         .requestMatchers(permitPaths.toArray(String[]::new)).permitAll()
                         .requestMatchers(props.permitPaths().toArray(String[]::new)).permitAll()
                         .requestMatchers("/api/v1/admin/**").hasRole("ADMIN")

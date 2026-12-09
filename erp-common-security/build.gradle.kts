@@ -22,6 +22,8 @@ dependencies {
 
     testImplementation("org.springframework.boot:spring-boot-starter-webmvc-test")
     testImplementation("org.springframework.boot:spring-boot-starter-security-test")
+    // tomcat을 통해 테스트 통신 테스트
+    testImplementation("org.springframework.boot:spring-boot-starter-tomcat")
     testRuntimeOnly("org.junit.platform:junit-platform-launcher")
 }
 

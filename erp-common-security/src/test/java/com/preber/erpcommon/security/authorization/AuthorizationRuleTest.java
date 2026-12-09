@@ -96,4 +96,20 @@ class AuthorizationRuleTest {
         mockMvc.perform(get("/api/v1/method-secured").with(jwt().authorities(new SimpleGrantedAuthority("ROLE_ADMIN"))))
                 .andExpect(status().isOk());
     }
+
+    @Test
+    @DisplayName("공개 경로의 @PreAuthorize 거부: 익명 요청은 403이 아니라 401응답을 반환한다.")
+    void anonymousDeniedByMethodSecurityOnPublicPathIs401() throws Exception {
+        mockMvc.perform(get("/api/v1/public/admin-only"))
+                .andExpect(status().isUnauthorized())
+                .andExpect(jsonPath("$.code").value("UNAUTHORIZED"));
+    }
+
+    @Test
+    @DisplayName("공개 경로의 @PreAuthorize 거부: 인증된 사용자의 권한 부족은 403 응답을 반환한다.")
+    void authenticatedDeniedByMethodSecurityOnPublicPathIs403() throws Exception {
+        mockMvc.perform(get("/api/v1/public/admin-only").with(jwt().authorities(new SimpleGrantedAuthority("ROLE_USER"))))
+                .andExpect(status().isForbidden())
+                .andExpect(jsonPath("$.code").value("ACCESS_DENIED"));
+    }
 }
