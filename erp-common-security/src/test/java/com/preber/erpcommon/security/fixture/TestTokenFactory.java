@@ -24,7 +24,7 @@ import java.util.List;
 
 
 /**
- * 테스트용 USer/Auth 역할을 하는 토큰 생성기로, 테스트 개인키로 RS256토큰을 발급한다.
+ * 테스트용 User/Auth 역할을 하는 토큰 생성기로, 테스트 개인키로 RS256토큰을 발급한다.
  */
 public class TestTokenFactory {
     public static final String ISSUER = "erp-auth";

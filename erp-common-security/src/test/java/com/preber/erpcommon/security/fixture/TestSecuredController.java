@@ -8,7 +8,7 @@ import org.springframework.web.bind.annotation.RestController;
 @RestController
 public class TestSecuredController {
 
-    @GetMapping("api/v1/public/ping")
+    @GetMapping("/api/v1/public/ping")
     public ErpResponse<String> publicPing() {
         return ErpResponse.ok("public");
     }

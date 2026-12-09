@@ -17,7 +17,7 @@ class JwtAuthenticationConvertTest {
     private final ErpSecurityAutoConfiguration config = new ErpSecurityAutoConfiguration();
 
     @Test
-    @DisplayName("role Claim을 ROLE_접두가사가 붙은 권한으로 변환한다.")
+    @DisplayName("role Claim을 ROLE_접두사가 붙은 권한으로 변환한다.")
     void convertRoleClaimToAuthority() {
         JwtAuthenticationConverter converter =
                 config.jwtAuthenticationConverter(new ErpSecurityProperties(List.of(), "role", null));
@@ -41,7 +41,7 @@ class JwtAuthenticationConvertTest {
     }
 
     @Test
-    @DisplayName("role claim이 없으면 권한이 비어었다")
+    @DisplayName("role claim이 없으면 권한이 비어있다")
     void noAuthoritiesWithoutRoleClaim() {
         JwtAuthenticationConverter converter =
                 config.jwtAuthenticationConverter(new ErpSecurityProperties(List.of(), "role", null));
