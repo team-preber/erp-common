@@ -1,6 +1,7 @@
 package com.preber.erpcommon.security.error;
 
 import com.preber.erpcommon.security.fixture.TestSecuredController;
+import com.preber.erpcommon.security.testfixture.TestTokenFactory;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.boot.SpringBootConfiguration;
@@ -24,7 +25,7 @@ import static org.assertj.core.api.AssertionsForClassTypes.assertThat;
         webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT,
         properties = {
                 "erp.security.permit-paths=/api/v1/public/**",
-                "spring.security.oauth2.resourceserver.jwt.public-key-location=classpath:keys/test-public.pem"
+                "spring.security.oauth2.resourceserver.jwt.public-key-location=" + TestTokenFactory.PUBLIC_KEY_LOCATION
         })
 class ErrorDispatchTest {
 
