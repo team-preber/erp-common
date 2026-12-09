@@ -3,7 +3,7 @@ plugins {
 }
 
 group = "com.preber"
-version = "unspecified"
+version = "0.0.1-SNAPSHOT"
 description = "erp-common-test-support"
 
 java {
@@ -23,8 +23,6 @@ dependencies {
     api("org.springframework.boot:spring-boot-testcontainers")
     api("org.testcontainers:testcontainers-postgresql")
 
-    testImplementation(platform("org.junit:junit-bom:6.0.0"))
-    testImplementation("org.junit.jupiter:junit-jupiter")
     testImplementation("org.springframework.boot:spring-boot-starter-test")
     testImplementation("org.springframework.boot:spring-boot-starter-jdbc")
     testRuntimeOnly("org.postgresql:postgresql")
