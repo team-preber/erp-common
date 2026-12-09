@@ -43,7 +43,7 @@ import java.util.List;
 public class ErpSecurityAutoConfiguration {
 
     // Gateway가 서비스별 OpenAPI 문서를 모아갈 때 토큰 없이 열어둘 경로 리스트
-    static final List<String> SWAGGER_PATHS = List.of("/v2/api-docs/**", "/swagger-ui/**", "/swagger-ui.html");
+    static final List<String> SWAGGER_PATHS = List.of("/v3/api-docs/**", "/swagger-ui/**", "/swagger-ui.html");
 
 
     @Bean
