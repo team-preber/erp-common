@@ -25,7 +25,7 @@ class SortParserTest {
     }
 
     @Test
-    @DisplayName("API 필드 이름과 방향을 허용 필드와 방향으로 바꾼다")
+    @DisplayName("정렬 키와 방향을 허용 필드와 방향으로 바꾼다")
     void convertsApiNameAndDirection() {
         SortSpec<TestSortField> result = SortParser.parse(" createdAt , DESC ", TestSortField.class, TestSortField.NAME);
 
