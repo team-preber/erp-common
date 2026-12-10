@@ -2,7 +2,7 @@ package com.preber.erpcommon.security.jwt;
 
 import com.preber.erpcommon.security.autoconfigure.ErpSecurityAutoConfiguration;
 import com.preber.erpcommon.security.fixture.TestSecuredController;
-import com.preber.erpcommon.security.fixture.TestTokenFactory;
+import com.preber.erpcommon.security.testfixture.TestTokenFactory;
 import com.preber.erpcommon.web.autoconfigure.ErpCommonWebAutoConfiguration;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.DisplayName;
@@ -17,8 +17,8 @@ import org.springframework.test.web.servlet.MockMvc;
 
 import java.time.Instant;
 
-import static com.preber.erpcommon.security.fixture.TestTokenFactory.AUDIENCE;
-import static com.preber.erpcommon.security.fixture.TestTokenFactory.ISSUER;
+import static com.preber.erpcommon.security.testfixture.TestTokenFactory.AUDIENCE;
+import static com.preber.erpcommon.security.testfixture.TestTokenFactory.ISSUER;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
 
@@ -29,7 +29,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 @Import(TestSecuredController.class) // @SpringBootConfiguration엔 컴포넌트 스캔이 없어서 직접 등록
 @ImportAutoConfiguration({ErpSecurityAutoConfiguration.class, ErpCommonWebAutoConfiguration.class})
 @TestPropertySource(properties = {
-        "spring.security.oauth2.resourceserver.jwt.public-key-location=classpath:keys/test-public.pem",
+        "spring.security.oauth2.resourceserver.jwt.public-key-location=" + TestTokenFactory.PUBLIC_KEY_LOCATION,
         "spring.security.oauth2.resourceserver.jwt.jws-algorithms=RS256",
         "erp.security.issuer=" + ISSUER,
         "spring.security.oauth2.resourceserver.jwt.audiences=" + AUDIENCE
@@ -42,7 +42,7 @@ class JwtVerificationTest {
     private MockMvc mockMvc;
 
     @BeforeAll
-    static void setUpTokens() throws Exception {
+    static void setUpTokens() {
         tokens = TestTokenFactory.fromTestKeys();
     }
 
@@ -73,7 +73,7 @@ class JwtVerificationTest {
     @Test
     @DisplayName("만료된 토큰은 401 (기본 허용 오차 60초보다 과거)")
     void expiredToken() throws Exception {
-        String expired = tokens.token("USER", ISSUER, AUDIENCE, Instant.now().minusSeconds(120));
+        String expired = tokens.token(TestTokenFactory.DEFAULT_SUBJECT, "USER", ISSUER, AUDIENCE, Instant.now().minusSeconds(120));
 
         mockMvc.perform(get("/api/v1/test").header(HttpHeaders.AUTHORIZATION, bearer(expired)))
                 .andExpect(status().isUnauthorized());
@@ -82,7 +82,7 @@ class JwtVerificationTest {
     @Test
     @DisplayName("iss가 다르면 401")
     void wrongIssuer() throws Exception {
-        String token = tokens.token("USER", "someone-else", AUDIENCE, Instant.now().plusSeconds(600));
+        String token = tokens.token(TestTokenFactory.DEFAULT_SUBJECT, "USER", "someone-else", AUDIENCE, Instant.now().plusSeconds(600));
 
         mockMvc.perform(get("/api/v1/test").header(HttpHeaders.AUTHORIZATION, bearer(token)))
                 .andExpect(status().isUnauthorized());
@@ -91,7 +91,7 @@ class JwtVerificationTest {
     @Test
     @DisplayName("aud가 다르면 401")
     void wrongAudience() throws Exception {
-        String token = tokens.token("USER", ISSUER, "other-api", Instant.now().plusSeconds(600));
+        String token = tokens.token(TestTokenFactory.DEFAULT_SUBJECT, "USER", ISSUER, "other-api", Instant.now().plusSeconds(600));
 
         mockMvc.perform(get("/api/v1/test").header(HttpHeaders.AUTHORIZATION, bearer(token)))
                 .andExpect(status().isUnauthorized());

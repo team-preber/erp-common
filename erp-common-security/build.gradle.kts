@@ -1,4 +1,7 @@
-plugins { `java-library` }
+plugins {
+    `java-library`
+    `java-test-fixtures`
+}
 
 group = "com.preber"
 version = "0.0.1-SNAPSHOT"
