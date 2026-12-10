@@ -28,9 +28,11 @@ class ErpJacksonAutoConfigurationTest {
     @CsvSource({
             "서울 시간대 변환, 2026-12-10T03:00:00Z, 2026-12-10T12:00:00+09:00",
             "날짜 경계 변환, 2026-12-09T23:00:00Z, 2026-12-10T08:00:00+09:00",
-            "초 미만 정밀도 보존, 2026-12-10T03:00:00.123456Z, 2026-12-10T12:00:00.123456+09:00"
+            "나노초 정밀도 보존, 2026-12-10T03:00:00.123456789Z, 2026-12-10T12:00:00.123456789+09:00",
+            "과거 서머타임 기간, 1988-07-01T00:00:00Z, 1988-07-01T10:00:00+10:00",
+            "과거 초 단위 오프셋 기간, 1900-01-01T00:00:00Z, 1900-01-01T08:27:52+08:27:52"
     })
-    @DisplayName("일시를 서울 시간대 오프셋으로 직렬화한다")
+    @DisplayName("일시를 서울 현지 시각과 해당 시점의 오프셋으로 직렬화한다")
     void writeInstantWithSeoulOffset(String description, Instant input, String expected) {
         runner.run(context -> {
             JsonMapper mapper = context.getBean(JsonMapper.class);
