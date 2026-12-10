@@ -1,0 +1,2 @@
+com.preber.erpcommon.web.autoconfigure.ErpCommonWebAutoConfiguration
+com.preber.erpcommon.web.autoconfigure.ErpSwaggerAutoConfiguration
