@@ -2,9 +2,6 @@ plugins {
     `java-library`
 }
 
-group = "com.preber"
-version = "0.0.1-SNAPSHOT"
-description = "erp-common-test-support"
 
 java {
     toolchain {
