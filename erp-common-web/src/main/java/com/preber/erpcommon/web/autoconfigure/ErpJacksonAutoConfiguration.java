@@ -9,7 +9,7 @@ import org.springframework.context.annotation.Bean;
 import tools.jackson.databind.module.SimpleModule;
 
 /**
- * 모든 서비스의 JSON 응답에서 일시(Instant)를 서울 시간대 오프셋(+09:00)으로 내보낸다.
+ * 모든 서비스의 JSON 응답에서 일시(Instant)를 서울 현지 시각과 해당 시점의 오프셋으로 내보낸다.
  * 요청의 일시는 Jackson 기본 동작대로 Z, +09:00 등 어떤 오프셋이든 같은 순간으로 읽는다.
  */
 @AutoConfiguration

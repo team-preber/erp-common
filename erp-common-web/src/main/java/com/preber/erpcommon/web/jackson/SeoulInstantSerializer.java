@@ -9,8 +9,8 @@ import tools.jackson.databind.SerializationContext;
 import tools.jackson.databind.ser.std.StdSerializer;
 
 /**
- * Instant를 서울 시간대 오프셋(+09:00)을 붙인 RFC 3339 문자열로 내보낸다.
- * 예: 2026-12-09T23:00:00Z → "2026-12-10T08:00:00+09:00". 같은 순간이며 표기만 서울 기준이다.
+ * Instant를 Asia/Seoul의 해당 시점 오프셋을 붙인 현지 시각 문자열로 내보낸다.
+ * 과거 시각의 오프셋에는 초가 포함될 수 있다.
  * Jackson은 Instant를 spring.jackson.time-zone과 상관없이 항상 Z로 쓰므로 직렬화기를 따로 둔다.
  */
 public class SeoulInstantSerializer extends StdSerializer<Instant> {
