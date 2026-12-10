@@ -38,4 +38,14 @@ class PageRequestFactoryTest {
         assertThat(sizeOmitted.getPageNumber()).isEqualTo(3);
         assertThat(sizeOmitted.getPageSize()).isEqualTo(10);
     }
+
+    @Test
+    @DisplayName("넘긴 정렬 조건을 그대로 유지한다")
+    void keepsGivenSort() {
+        Sort sort = Sort.by(Sort.Direction.DESC, "createdAt").and(Sort.by("id"));
+
+        PageRequest result = PageRequestFactory.of(null, null, sort);
+
+        assertThat(result.getSort()).isEqualTo(sort);
+    }
 }
