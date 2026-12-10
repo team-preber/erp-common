@@ -44,6 +44,26 @@ class ErpQuerydslAutoConfigurationTest {
     }
 
     @Test
+    @DisplayName("EntityManagerFactory가 여러 개여도 @Primary가 있으면 등록한다")
+    void registerWithPrimaryEntityManagerFactory() {
+        runner.withBean("mainEntityManagerFactory", EntityManagerFactory.class,
+                        () -> mock(EntityManagerFactory.class), definition -> definition.setPrimary(true))
+                .withBean("legacyEntityManagerFactory", EntityManagerFactory.class, () -> mock(EntityManagerFactory.class))
+                .run(context -> assertThat(context).hasSingleBean(JPAQueryFactory.class));
+    }
+
+    @Test
+    @DisplayName("EntityManagerFactory가 여러 개이고 @Primary가 없으면 등록하지 않는다")
+    void notAppliedWithMultipleEntityManagerFactoriesWithoutPrimary() {
+        runner.withBean("mainEntityManagerFactory", EntityManagerFactory.class, () -> mock(EntityManagerFactory.class))
+                .withBean("legacyEntityManagerFactory", EntityManagerFactory.class, () -> mock(EntityManagerFactory.class))
+                .run(context -> {
+                    assertThat(context).hasNotFailed();
+                    assertThat(context).doesNotHaveBean(JPAQueryFactory.class);
+                });
+    }
+
+    @Test
     @DisplayName("JPA가 클래스패스에 없으면 적용되지 않는다")
     void notAppliedWithoutJpa() {
         runner.withClassLoader(new FilteredClassLoader(EntityManagerFactory.class))
