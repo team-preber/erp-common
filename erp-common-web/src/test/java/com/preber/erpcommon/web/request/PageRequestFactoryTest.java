@@ -48,4 +48,14 @@ class PageRequestFactoryTest {
 
         assertThat(result.getSort()).isEqualTo(sort);
     }
+
+    @Test
+    @DisplayName("정렬 없이 만들면 page와 size만 채우고 정렬은 비운다")
+    void createsUnsortedRequest() {
+        PageRequest result = PageRequestFactory.of(null, 20);
+
+        assertThat(result.getPageNumber()).isZero();
+        assertThat(result.getPageSize()).isEqualTo(20);
+        assertThat(result.getSort().isUnsorted()).isTrue();
+    }
 }

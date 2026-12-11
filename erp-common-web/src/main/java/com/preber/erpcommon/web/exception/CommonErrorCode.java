@@ -13,6 +13,7 @@
       NOT_ACCEPTABLE(HttpStatus.NOT_ACCEPTABLE, "NOT_ACCEPTABLE", "지원하지 않는 응답 형식입니다."),
       REQUEST_TOO_LARGE(HttpStatus.CONTENT_TOO_LARGE, "REQUEST_TOO_LARGE", "요청 크기가 허용 한도를 초과했습니다."),
       UNSUPPORTED_MEDIA_TYPE(HttpStatus.UNSUPPORTED_MEDIA_TYPE, "UNSUPPORTED_MEDIA_TYPE", "지원하지 않는 요청 형식입니다."),
+      SORT_NOT_ALLOWED(HttpStatus.BAD_REQUEST, "SORT_NOT_ALLOWED", "지원하지 않는 정렬 조건입니다."),
       INTERNAL_SERVER_ERROR(HttpStatus.INTERNAL_SERVER_ERROR, "INTERNAL_SERVER_ERROR", "서버 오류가 발생했습니다.");
 
       private final HttpStatus status;
