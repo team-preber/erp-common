@@ -2,7 +2,7 @@
 subprojects {
     apply(plugin = "maven-publish")
 
-    // java-library를 쓰는 모듈에만 적용(3개의 서브모듈 모두 적용)
+    // java-library를 쓰는 모듈에만 적용(모든 서브모듈에 적용)
     plugins.withType<JavaLibraryPlugin> {
         configure<JavaPluginExtension> {
             // 서비스 개발자가 IDE에서 공통 모듈 소스를 바로 볼 수 있게 소스 jar 산출물도 함께 배포
