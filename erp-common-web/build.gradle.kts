@@ -26,6 +26,9 @@ dependencies {
 
     implementation("org.springframework.boot:spring-boot-autoconfigure")
     implementation("org.slf4j:slf4j-api")
+    // 일시 직렬화 설정만 하므로 compileOnly. 서비스의 webmvc starter가 실제 클래스를 가져온다.
+    compileOnly("org.springframework.boot:spring-boot-jackson")
+    testImplementation("org.springframework.boot:spring-boot-jackson")
     // springdoc을 설정만 하도록 compileOnly로 주입
     compileOnly("org.springdoc:springdoc-openapi-starter-webmvc-api:${springdocVersion}")
     // 자동설정 테스트에서는 실제 클래스가 필요하므로 testImplementation으로 추가

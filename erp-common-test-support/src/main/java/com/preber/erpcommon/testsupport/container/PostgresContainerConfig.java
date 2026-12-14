@@ -11,6 +11,6 @@ public class PostgresContainerConfig {
     @Bean
     @ServiceConnection
     public PostgreSQLContainer postgresContainer() {
-        return new PostgreSQLContainer(ContainerImages.POSTGRES);
+        return new PostgreSQLContainer(ContainerImages.POSTGRES).withEnv("POSTGRES_INITDB_ARGS", "--locale-provider=icu --icu-locale=ko-KR");
     }
 }
