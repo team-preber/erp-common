@@ -1,8 +1,8 @@
 /*
  * erp-common CI 파이프라인
  * - 모든 브랜치(main, dev), PR, 태그: 빌드 + 테스트
- * - v* 태그(예: v0.1.0): 버전 검증 후 GitHub Packages 배포
- * 체크아웃은 Organization Folder가 자동으로 하므로 별도 단계 불필요.
+ * - v* 태그(예: v0.2.0): 태그 형식 검증 후 태그 버전으로 GitHub Packages 배포
+ * - 배포 버전은 gradle.properties가 아니라 태그에서 받음(릴리스 = dev->main PR 후 main에 태그)
  */
 pipeline {
     // 별도 에이전트 없이 Jenkins 서버(Built-In Node)의 실행기에서 빌드
@@ -36,15 +36,14 @@ pipeline {
         }
 
         stage('Verify Version') {
-            // v로 시작하는 태그 빌드에서만 실행 (TAG_NAME 예: v0.1.0)
+            // v로 시작하는 태그 빌드에서만 실행
             when { tag 'v*' }
             steps {
                 sh '''
-                    # gradle.properties의 version 값과 태그가 일치하는지 확인
-                    # 같은 버전은 재배포가 불가능하므로 잘못된 배포를 사전에 차단
-                    PROJECT_VERSION=$(grep '^version=' gradle.properties | cut -d= -f2)
-                    if [ "v${PROJECT_VERSION}" != "${TAG_NAME}" ]; then
-                        echo "태그(${TAG_NAME})와 gradle.properties의 version(${PROJECT_VERSION})이 다릅니다."
+                    # 배포 버전은 태그에서 받으므로, 태그가 vX.Y.Z 형식인지만 확인
+                    # 같은 버전은 재배포가 불가능하므로 잘못된 태그(v0.2, v0.2.0-test 등)를 사전에 차단
+                    if ! echo "${TAG_NAME}" | grep -Eq '^v[0-9]+[.][0-9]+[.][0-9]+$'; then
+                        echo "태그(${TAG_NAME})가 vX.Y.Z 형식이 아닙니다."
                         exit 1
                     fi
                 '''
@@ -59,8 +58,10 @@ pipeline {
                 withCredentials([usernamePassword(credentialsId: 'github-packages',
                                                   usernameVariable: 'GPR_USER',
                                                   passwordVariable: 'GPR_TOKEN')]) {
-                    // 작은따옴표: Groovy 문자열 치환을 막아 토큰이 명령 문자열에 박히지 않게 함
-                    sh './gradlew publish --no-daemon'
+                    // 태그에서 v를 뗀 값을 배포 버전으로 사용
+                    // -P 값은 gradle.properties의 version보다 우선하며 모든 서브모듈에 적용
+                    // 작은따옴표: Groovy가 아닌 셸이 변수를 풀게 해서 토큰이 명령 문자열에 주입되지 않도록 차단
+                    sh './gradlew publish -Pversion=${TAG_NAME#v} --no-daemon'
                 }
             }
         }
