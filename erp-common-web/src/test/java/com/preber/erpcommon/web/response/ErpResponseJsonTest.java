@@ -20,13 +20,13 @@ class ErpResponseJsonTest {
     @Test
     @DisplayName("성공 응답을 쓴 JSON을 다시 읽으면 제네릭 data와 상태가 그대로이고 errors는 빈 목록이다")
     void readsSuccessResponse() {
-        String json = mapper.writeValueAsString(ErpResponse.ok(List.of(new Item(1L, "엔진오일 필터"))));
+        String json = mapper.writeValueAsString(ErpResponse.ok(List.of(new TestResource(1L, "테스트 리소스"))));
 
-        ErpResponse<List<Item>> response = mapper.readValue(json, new TypeReference<>() {
+        ErpResponse<List<TestResource>> response = mapper.readValue(json, new TypeReference<>() {
         });
 
         assertThat(response.getStatus()).isEqualTo(200);
-        assertThat(response.getData()).containsExactly(new Item(1L, "엔진오일 필터"));
+        assertThat(response.getData()).containsExactly(new TestResource(1L, "테스트 리소스"));
         assertThat(response.getCode()).isNull();
         assertThat(response.getMessage()).isNull();
         assertThat(response.getErrors()).isEmpty();
@@ -51,14 +51,14 @@ class ErpResponseJsonTest {
     @Test
     @DisplayName("모르는 필드가 있어도 읽는다")
     void ignoresUnknownProperties() {
-        ErpResponse<Item> response = mapper.readValue("""
-                {"status": 200, "data": {"id": 1, "name": "엔진오일 필터"}, "traceId": "abc"}
+        ErpResponse<TestResource> response = mapper.readValue("""
+                {"status": 200, "data": {"id": 1, "name": "테스트 리소스"}, "traceId": "abc"}
                 """, new TypeReference<>() {
         });
 
-        assertThat(response.getData()).isEqualTo(new Item(1L, "엔진오일 필터"));
+        assertThat(response.getData()).isEqualTo(new TestResource(1L, "테스트 리소스"));
     }
 
-    record Item(Long id, String name) {
+    record TestResource(Long id, String name) {
     }
 }
