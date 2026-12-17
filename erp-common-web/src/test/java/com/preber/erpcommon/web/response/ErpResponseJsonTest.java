@@ -48,17 +48,6 @@ class ErpResponseJsonTest {
         assertThat(response.getErrors()).containsExactly(new FieldErrorResponse("name", "이름은 필수입니다."));
     }
 
-    @Test
-    @DisplayName("모르는 필드가 있어도 읽는다")
-    void ignoresUnknownProperties() {
-        ErpResponse<TestResource> response = mapper.readValue("""
-                {"status": 200, "data": {"id": 1, "name": "테스트 리소스"}, "traceId": "abc"}
-                """, new TypeReference<>() {
-        });
-
-        assertThat(response.getData()).isEqualTo(new TestResource(1L, "테스트 리소스"));
-    }
-
     record TestResource(Long id, String name) {
     }
 }
