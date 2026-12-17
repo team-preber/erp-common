@@ -1,10 +1,10 @@
 package com.preber.erpcommon.web.response;
 
+import com.fasterxml.jackson.annotation.JsonCreator;
 import com.fasterxml.jackson.annotation.JsonInclude;
+import com.fasterxml.jackson.annotation.JsonProperty;
 import com.preber.erpcommon.web.exception.ErrorCode;
-import lombok.AccessLevel;
 import lombok.Getter;
-import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.HttpStatusCode;
 import org.springframework.validation.FieldError;
@@ -12,7 +12,6 @@ import org.springframework.validation.FieldError;
 import java.util.List;
 
 @Getter
-@RequiredArgsConstructor(access = AccessLevel.PRIVATE)
 @JsonInclude(JsonInclude.Include.NON_NULL)
 public final class ErpResponse<T> {
 
@@ -23,6 +22,21 @@ public final class ErpResponse<T> {
 
     @JsonInclude(JsonInclude.Include.NON_EMPTY)
     private final List<FieldErrorResponse> errors;
+
+    // 다른 서비스가 보낸 JSON을 ErpResponse 객체로 바꿀 때 Jackson이 호출
+    @JsonCreator
+    private ErpResponse(@JsonProperty("status") int status,
+                        @JsonProperty("code") String code,
+                        @JsonProperty("message") String message,
+                        @JsonProperty("data") T data,
+                        @JsonProperty("errors") List<FieldErrorResponse> errors) {
+        this.status = status;
+        this.code = code;
+        this.message = message;
+        this.data = data;
+        // 성공 응답에는 errors가 빠지므로(NON_EMPTY) 읽을 때 빈 목록으로 맞춘다.
+        this.errors = errors == null ? List.of() : List.copyOf(errors);
+    }
 
     public static <T> ErpResponse<T> ok(T data) {
         return success(HttpStatus.OK, data);
