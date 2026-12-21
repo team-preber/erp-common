@@ -14,6 +14,8 @@ import org.apache.kafka.common.serialization.StringDeserializer;
 import org.apache.kafka.common.serialization.StringSerializer;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.boot.autoconfigure.AutoConfigurations;
 import org.springframework.boot.autoconfigure.EnableAutoConfiguration;
 import org.springframework.boot.jackson.autoconfigure.JacksonAutoConfiguration;
@@ -24,7 +26,9 @@ import org.springframework.kafka.config.ConcurrentKafkaListenerContainerFactory;
 import org.springframework.kafka.core.ConsumerFactory;
 import org.springframework.kafka.core.KafkaTemplate;
 import org.springframework.kafka.core.ProducerFactory;
+import org.springframework.kafka.listener.CommonErrorHandler;
 import org.springframework.kafka.listener.ContainerProperties.AckMode;
+import org.springframework.kafka.listener.DefaultErrorHandler;
 import org.springframework.kafka.support.converter.ByteArrayJacksonJsonMessageConverter;
 import org.springframework.kafka.support.converter.ConversionException;
 import org.springframework.kafka.support.converter.RecordMessageConverter;
@@ -47,6 +51,7 @@ class ErpKafkaAutoConfigurationTest {
             assertThat(context).hasSingleBean(ErpKafkaPublisher.class);
             assertThat(context).getBean(RecordMessageConverter.class)
                     .isInstanceOf(ByteArrayJacksonJsonMessageConverter.class);
+            assertThat(context).getBean(CommonErrorHandler.class).isInstanceOf(DefaultErrorHandler.class);
 
             assertThat(context.getBean(ProducerFactory.class).getConfigurationProperties())
                     .containsEntry(ProducerConfig.KEY_SERIALIZER_CLASS_CONFIG, StringSerializer.class)
@@ -61,6 +66,8 @@ class ErpKafkaAutoConfigurationTest {
             ConcurrentKafkaListenerContainerFactory<?, ?> factory =
                     context.getBean(ConcurrentKafkaListenerContainerFactory.class);
             assertThat(factory.getContainerProperties().getAckMode()).isEqualTo(AckMode.RECORD);
+            assertThat(factory.createContainer("test-topic").getCommonErrorHandler())
+                    .isSameAs(context.getBean(CommonErrorHandler.class));
             assertThat(context.getBean(KafkaTemplate.class).getMessageConverter())
                     .isSameAs(context.getBean(RecordMessageConverter.class));
         });
@@ -108,16 +115,28 @@ class ErpKafkaAutoConfigurationTest {
                 .run(context -> assertThat(context).hasSingleBean(ErpKafkaPublisher.class));
     }
 
+    @ParameterizedTest(name = "{0}")
+    @ValueSource(strings = {"erp.kafka.retry.interval-ms=-1", "erp.kafka.retry.max-retries=-1"})
+    @DisplayName("음수 재시도 설정으로는 시작할 수 없다")
+    void rejectsNegativeRetrySettings(String property) {
+        runner.withPropertyValues(property).run(context -> assertThat(context).hasFailed());
+    }
+
     @Test
     @DisplayName("서비스 설정은 공통 기본값보다 우선한다")
     void allowsServiceOverrides() {
         runner.withPropertyValues("spring.kafka.consumer.auto-offset-reset=latest",
-                        "spring.kafka.listener.ack-mode=batch")
+                        "spring.kafka.listener.ack-mode=batch",
+                        "erp.kafka.retry.interval-ms=2000", "erp.kafka.retry.max-retries=5")
                 .run(context -> {
                     assertThat(context.getBean(ConsumerFactory.class).getConfigurationProperties())
                             .containsEntry(ConsumerConfig.AUTO_OFFSET_RESET_CONFIG, "latest");
                     assertThat(context.getBean(ConcurrentKafkaListenerContainerFactory.class)
                             .getContainerProperties().getAckMode()).isEqualTo(AckMode.BATCH);
+                    assertThat(context.getEnvironment().getProperty("erp.kafka.retry.interval-ms"))
+                            .isEqualTo("2000");
+                    assertThat(context.getEnvironment().getProperty("erp.kafka.retry.max-retries"))
+                            .isEqualTo("5");
                 });
     }
 
@@ -129,18 +148,30 @@ class ErpKafkaAutoConfigurationTest {
                     assertThat(context).hasSingleBean(KafkaTemplate.class);
                     assertThat(context).doesNotHaveBean(ErpKafkaPublisher.class);
                     assertThat(context).doesNotHaveBean(RecordMessageConverter.class);
+                    assertThat(context).doesNotHaveBean(CommonErrorHandler.class);
+                    assertThat(context.getEnvironment().getProperty("erp.kafka.retry.interval-ms")).isNull();
                 });
     }
 
     @Test
-    @DisplayName("서비스에서 직접 정의한 메시지 변환기를 우선한다")
+    @DisplayName("서비스에서 직접 정의한 에러 핸들러와 메시지 변환기를 우선한다")
     void backOffForCustomBeans() {
+        CommonErrorHandler handler = mock(CommonErrorHandler.class);
         RecordMessageConverter converter = mock(RecordMessageConverter.class);
 
-        runner.withBean(RecordMessageConverter.class, () -> converter)
+        runner.withBean(CommonErrorHandler.class, () -> handler)
+                .withBean(RecordMessageConverter.class, () -> converter)
                 .run(context -> {
+                    assertThat(context.getBean(CommonErrorHandler.class)).isSameAs(handler);
                     assertThat(context.getBean(RecordMessageConverter.class)).isSameAs(converter);
                 });
+    }
+
+    @Test
+    @DisplayName("Kafka 트랜잭션을 사용하면 공통 실패 처리를 적용하지 않는다")
+    void leavesTransactionalRecoveryToService() {
+        runner.withPropertyValues("spring.kafka.producer.transaction-id-prefix=test-")
+                .run(context -> assertThat(context).doesNotHaveBean(CommonErrorHandler.class));
     }
 
     @Test
@@ -151,6 +182,7 @@ class ErpKafkaAutoConfigurationTest {
                 .run(context -> {
                     assertThat(context).doesNotHaveBean(ErpKafkaPublisher.class);
                     assertThat(context).doesNotHaveBean(RecordMessageConverter.class);
+                    assertThat(context).doesNotHaveBean(CommonErrorHandler.class);
                 });
     }
     record ItemEvent(Long itemId, String name) {
