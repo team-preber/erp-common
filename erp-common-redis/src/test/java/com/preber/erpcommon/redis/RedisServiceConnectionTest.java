@@ -1,6 +1,7 @@
 package com.preber.erpcommon.redis;
 
 import com.preber.erpcommon.redis.autoconfigure.ErpLockAutoConfiguration;
+import com.preber.erpcommon.redis.autoconfigure.ErpRedisConnectionAutoConfiguration;
 import com.preber.erpcommon.testsupport.container.EnableRedisTestContainer;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -26,12 +27,13 @@ class RedisServiceConnectionTest {
             .withInitializer(new TestcontainersLifecycleApplicationContextInitializer())
             .withConfiguration(AutoConfigurations.of(
                     ServiceConnectionAutoConfiguration.class,
+                    ErpRedisConnectionAutoConfiguration.class,
                     DataRedisAutoConfiguration.class,
                     ErpLockAutoConfiguration.class))
             .withUserConfiguration(TestConfig.class)
             .withPropertyValues(
-                    "spring.data.redis.host=localhost",
-                    "spring.data.redis.port=1",
+                    "REDIS_HOST=localhost",
+                    "REDIS_PORT=1",
                     "erp.redis.lock.enabled=true");
 
     @Test

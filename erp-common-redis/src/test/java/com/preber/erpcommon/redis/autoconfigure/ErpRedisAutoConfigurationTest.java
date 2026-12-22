@@ -7,9 +7,11 @@ import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.redisson.api.RedissonClient;
 import org.springframework.boot.autoconfigure.AutoConfigurations;
+import org.springframework.boot.autoconfigure.EnableAutoConfiguration;
 import org.springframework.boot.cache.autoconfigure.CacheAutoConfiguration;
 import org.springframework.boot.cache.autoconfigure.RedisCacheManagerBuilderCustomizer;
 import org.springframework.boot.data.redis.autoconfigure.DataRedisAutoConfiguration;
+import org.springframework.boot.data.redis.autoconfigure.DataRedisProperties;
 import org.springframework.boot.test.context.runner.ApplicationContextRunner;
 import org.springframework.cache.annotation.EnableCaching;
 import org.springframework.cache.transaction.TransactionAwareCacheDecorator;
@@ -25,20 +27,60 @@ import static org.mockito.Mockito.mock;
 class ErpRedisAutoConfigurationTest {
 
     private final ApplicationContextRunner runner = new ApplicationContextRunner()
-            .withConfiguration(AutoConfigurations.of(DataRedisAutoConfiguration.class,
+            .withConfiguration(AutoConfigurations.of(ErpRedisConnectionAutoConfiguration.class, DataRedisAutoConfiguration.class,
                     CacheAutoConfiguration.class, ErpCacheAutoConfiguration.class, ErpLockAutoConfiguration.class))
             .withPropertyValues("spring.application.name=erp-item");
 
     @Test
     @DisplayName("기본 Redis 연결만 등록하고 캐시와 분산 락은 자동 활성화하지 않는다")
     void usesOnlyBootRedisByDefault() {
-        runner.run(context -> {
+        new ApplicationContextRunner().withUserConfiguration(AutoConfigurationTestApplication.class).run(context -> {
             assertThat(context).hasSingleBean(LettuceConnectionFactory.class);
             assertThat(context).hasSingleBean(StringRedisTemplate.class);
             assertThat(context).doesNotHaveBean(ErpCacheConfigurationFactory.class);
             assertThat(context).doesNotHaveBean(RedissonClient.class);
             assertThat(context).doesNotHaveBean(DistributedLockExecutor.class);
+
+            DataRedisProperties properties = context.getBean(DataRedisProperties.class);
+            assertThat(properties.getHost()).isEqualTo("localhost");
+            assertThat(properties.getPort()).isEqualTo(6379);
+            assertThat(properties.getUsername()).isNullOrEmpty();
+            assertThat(properties.getPassword()).isNullOrEmpty();
+            assertThat(properties.getDatabase()).isZero();
+            assertThat(properties.getConnectTimeout()).isEqualTo(Duration.ofSeconds(2));
+            assertThat(properties.getTimeout()).isEqualTo(Duration.ofSeconds(2));
+            assertThat(properties.getSsl().isEnabled()).isFalse();
         });
+    }
+
+    @Test
+    @DisplayName("기존 REDIS 환경변수의 연결 설정을 적용한다")
+    void mapsRedisEnvironmentProperties() {
+        runner.withPropertyValues("REDIS_HOST=redis.internal", "REDIS_PORT=6380",
+                        "REDIS_USERNAME=test-user", "REDIS_PASSWORD=test-password", "REDIS_SSL=true")
+                .run(context -> {
+                    DataRedisProperties properties = context.getBean(DataRedisProperties.class);
+                    assertThat(properties.getHost()).isEqualTo("redis.internal");
+                    assertThat(properties.getPort()).isEqualTo(6380);
+                    assertThat(properties.getUsername()).isEqualTo("test-user");
+                    assertThat(properties.getPassword()).isEqualTo("test-password");
+                    assertThat(properties.getSsl().isEnabled()).isTrue();
+                });
+    }
+
+    @Test
+    @DisplayName("서비스의 Redis 연결 설정은 공통 기본값보다 우선한다")
+    void allowsServiceOverrides() {
+        runner.withPropertyValues("REDIS_HOST=redis.internal", "REDIS_PORT=6380",
+                        "spring.data.redis.host=service-redis", "spring.data.redis.port=6381",
+                        "spring.data.redis.database=1", "spring.data.redis.timeout=5s")
+                .run(context -> {
+                    DataRedisProperties properties = context.getBean(DataRedisProperties.class);
+                    assertThat(properties.getHost()).isEqualTo("service-redis");
+                    assertThat(properties.getPort()).isEqualTo(6381);
+                    assertThat(properties.getDatabase()).isEqualTo(1);
+                    assertThat(properties.getTimeout()).isEqualTo(Duration.ofSeconds(5));
+                });
     }
 
     @Test
@@ -70,6 +112,11 @@ class ErpRedisAutoConfigurationTest {
                     assertThat(context).hasSingleBean(DistributedLockExecutor.class);
                     assertThat(context).hasSingleBean(LettuceConnectionFactory.class);
                 });
+    }
+
+    @Configuration(proxyBeanMethods = false)
+    @EnableAutoConfiguration
+    static class AutoConfigurationTestApplication {
     }
 
     @Configuration(proxyBeanMethods = false)

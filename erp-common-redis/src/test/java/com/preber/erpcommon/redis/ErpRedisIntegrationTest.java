@@ -2,6 +2,7 @@ package com.preber.erpcommon.redis;
 
 import com.preber.erpcommon.redis.autoconfigure.ErpCacheAutoConfiguration;
 import com.preber.erpcommon.redis.autoconfigure.ErpLockAutoConfiguration;
+import com.preber.erpcommon.redis.autoconfigure.ErpRedisConnectionAutoConfiguration;
 import com.preber.erpcommon.redis.cache.ErpCacheConfigurationFactory;
 import com.preber.erpcommon.redis.lock.DistributedLockExecutor;
 import com.preber.erpcommon.redis.lock.LockAcquisitionException;
@@ -45,11 +46,11 @@ class ErpRedisIntegrationTest {
 
     private ApplicationContextRunner runner() {
         return new ApplicationContextRunner()
-                .withConfiguration(AutoConfigurations.of(DataRedisAutoConfiguration.class,
+                .withConfiguration(AutoConfigurations.of(ErpRedisConnectionAutoConfiguration.class, DataRedisAutoConfiguration.class,
                         CacheAutoConfiguration.class, ErpCacheAutoConfiguration.class, ErpLockAutoConfiguration.class))
                 .withPropertyValues("spring.application.name=erp-item",
-                        "spring.data.redis.host=" + redis.getHost(),
-                        "spring.data.redis.port=" + redis.getMappedPort(6379));
+                        "REDIS_HOST=" + redis.getHost(),
+                        "REDIS_PORT=" + redis.getMappedPort(6379));
     }
 
     @Test

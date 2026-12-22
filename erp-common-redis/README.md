@@ -10,8 +10,9 @@
 implementation("com.preber:erp-common-redis:$erpCommonVersion")
 ```
 
-서비스의 `spring.data.redis` 설정으로 연결한다. 로컬 개발은 워크스페이스 루트에서 `docker compose up -d redis`를 실행하면 된다.
-운영에서는 `REDIS_HOST`, `REDIS_PORT`, `REDIS_SSL=true`, 필요한 `REDIS_USERNAME`과 `REDIS_PASSWORD`를 주입한다.
+공통 모듈의 `erp-redis-defaults.properties`에서 연결 설정을 불러온다. 기본값은 localhost:6379, DB 0, 연결 및 명령 timeout 2초, TLS 비활성이다.
+로컬 개발은 워크스페이스 루트에서 `docker compose up -d redis`를 실행하면 된다.
+운영에서는 `REDIS_HOST`, `REDIS_PORT`, `REDIS_SSL=true`, 필요한 `REDIS_USERNAME`과 `REDIS_PASSWORD`를 주입한다. 서비스별 설정이 필요하면 `spring.data.redis`로 재정의할 수 있다.
 인증 정보는 Kubernetes Secret 등을 사용하고 Git에 저장하지 않는다. ElastiCache 단일 Primary Endpoint, Cluster Mode Disabled, DB 0, noeviction을 전제로 한다.
 
 ## 캐시
