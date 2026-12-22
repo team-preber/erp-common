@@ -1,0 +1,2 @@
+com.preber.erpcommon.redis.autoconfigure.ErpCacheAutoConfiguration
+com.preber.erpcommon.redis.autoconfigure.ErpLockAutoConfiguration

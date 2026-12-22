@@ -1,0 +1,73 @@
+# erp-common-redis
+
+[Redis 구현 규약(Notion)](https://app.notion.com/p/hyunje/Redis-43d1e1ec7daf801fa9cceccb28cd5d7c)에 맞춘 Spring Boot 4.2 공통 모듈.
+
+## 적용
+
+배포된 신규 erp-common 버전부터 Redis가 필요한 서비스에만 의존성을 추가한다. 아직 기존 서비스의 공통 모듈 버전을 변경하지 않는다.
+
+```kotlin
+implementation("com.preber:erp-common-redis:$erpCommonVersion")
+```
+
+서비스의 `spring.data.redis` 설정으로 연결한다. 로컬 개발은 워크스페이스 루트에서 `docker compose up -d redis`를 실행하면 된다.
+운영에서는 `REDIS_HOST`, `REDIS_PORT`, `REDIS_SSL=true`, 필요한 `REDIS_USERNAME`과 `REDIS_PASSWORD`를 주입한다.
+인증 정보는 Kubernetes Secret 등을 사용하고 Git에 저장하지 않는다. ElastiCache 단일 Primary Endpoint, Cluster Mode Disabled, DB 0, noeviction을 전제로 한다.
+
+## 캐시
+
+캐시를 쓰는 서비스에서만 `spring.cache.type: redis`와 `@EnableCaching`을 설정하고 캐시명, DTO 타입, TTL을 등록한다.
+
+```java
+@Configuration(proxyBeanMethods = false)
+@EnableCaching
+public class ItemCacheConfig {
+
+    @Bean
+    RedisCacheManagerBuilderCustomizer itemCacheCustomizer(ErpCacheConfigurationFactory factory) {
+        return builder -> builder.withCacheConfiguration(
+                "item-detail", factory.create(ItemDetailResponse.class, Duration.ofMinutes(10)));
+    }
+}
+```
+
+- Key: `erp-item:cache:item-detail::1` (서비스명은 spring.application.name).
+- 등록된 캐시만 사용하며 캐시별 TTL은 필수다. `spring.cache.cache-names`로 중복 등록하지 않는다.
+- DTO 타입을 지정한 Jackson 3 JSON 직렬화를 사용한다. 제네릭 DTO는 JavaType으로 지정할 수 있다.
+- 트랜잭션 커밋 시 일반 캐시 변경을 반영한다. 캐시와 DB의 원자성이나 장애 fallback은 보장하지 않는다.
+
+## 분산 락
+
+```yaml
+erp:
+  redis:
+    lock:
+      enabled: true
+```
+
+```java
+return distributedLockExecutor.execute("erp-inventory:lock:stock:" + warehouseId + ":" + itemId,
+        Duration.ofSeconds(3), () -> stockService.adjust(command));
+```
+
+- 비활성화가 기본값이다. 활성화할 때만 RedissonClient를 생성하고 종료 시 shutdown한다.
+- Lettuce의 연결 정보와 timeout을 재사용한다. Redisson은 코어 라이브러리를 사용하며 URL, Cluster, Sentinel, Master/Replica, 커스텀 SSL Bundle 구성은 지원하지 않는다.
+- 락 대기 시간은 호출자가 지정하며 leaseTime을 생략하여 30초 Watchdog을 사용한다.
+- 트랜잭션 밖에서 락을 획득하고 별도 Bean의 트랜잭션 메서드를 호출해 커밋 이후 락을 해제해야 한다.
+- 락 획득 실패는 LockAcquisitionException으로 처리한다. 해제 실패는 기록하고 업무 결과를 유지한다.
+- 재고 등의 DB 정합성 보장은 기존 DB 락 및 제약조건을 유지한다.
+
+## 일반 Redis 및 인증
+
+Boot가 자동 구성하는 StringRedisTemplate을 사용한다. 인증의 기존 Refresh Token 저장 및 Rotation 로직은 이 모듈에서 변경하지 않는다.
+새 Redis 기반 인증을 도입할 때는 실제 인증 소유 서비스인 erp-user에서 정책을 구현한다.
+Redis 키는 `{service}:{purpose}:{resource}:{identifier}` 형식으로 소유 서비스명을 사용한다.
+
+## 검증
+
+```bash
+./gradlew :erp-common-redis:test
+```
+
+단위 테스트 및 ApplicationContextRunner 테스트는 Docker 없이 실행할 수 있다.
+실제 Redis 테스트에는 erp-common-test-support의 `@EnableRedisTestContainer`를 사용한다.
