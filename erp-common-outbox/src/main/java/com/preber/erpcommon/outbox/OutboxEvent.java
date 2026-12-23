@@ -13,6 +13,7 @@ import jakarta.persistence.Table;
 import java.time.Instant;
 import java.util.UUID;
 import lombok.AccessLevel;
+import lombok.Builder;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
 import org.hibernate.annotations.JdbcTypeCode;
@@ -89,23 +90,22 @@ public class OutboxEvent {
 
     private Instant publishedAt;
 
-    static OutboxEvent pending(String topic, EventEnvelope<?> envelope, String payload, Instant now) {
-        OutboxEvent event = new OutboxEvent();
-        event.eventId = envelope.eventId();
-        event.aggregateType = envelope.aggregateType();
-        event.aggregateId = envelope.aggregateId();
-        event.aggregateVersion = envelope.aggregateVersion();
-        event.eventType = envelope.eventType();
-        event.eventVersion = envelope.eventVersion();
-        event.topic = topic;
-        event.messageType = envelope.messageType();
-        event.correlationId = envelope.correlationId();
-        event.causationId = envelope.causationId();
-        event.payload = payload;
-        event.status = OutboxStatus.PENDING;
-        event.nextRetryAt = now;
-        event.createdAt = envelope.occurredAt().toInstant();
-        return event;
+    @Builder(access = AccessLevel.PACKAGE)
+    private OutboxEvent(String topic, EventEnvelope<?> envelope, String payload, Instant now) {
+        this.eventId = envelope.eventId();
+        this.aggregateType = envelope.aggregateType();
+        this.aggregateId = envelope.aggregateId();
+        this.aggregateVersion = envelope.aggregateVersion();
+        this.eventType = envelope.eventType();
+        this.eventVersion = envelope.eventVersion();
+        this.topic = topic;
+        this.messageType = envelope.messageType();
+        this.correlationId = envelope.correlationId();
+        this.causationId = envelope.causationId();
+        this.payload = payload;
+        this.status = OutboxStatus.PENDING;
+        this.nextRetryAt = now;
+        this.createdAt = envelope.occurredAt().toInstant();
     }
 
     void claim(UUID token, Instant leaseUntil) {

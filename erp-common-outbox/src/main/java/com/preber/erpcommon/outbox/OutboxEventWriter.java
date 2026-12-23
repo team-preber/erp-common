@@ -26,6 +26,11 @@ public class OutboxEventWriter {
             throw new IllegalStateException("Outbox 저장은 도메인 변경과 같은 트랜잭션 안에서 해야 합니다.");
         }
         String payload = jsonMapper.writeValueAsString(envelope.payload());
-        repository.save(OutboxEvent.pending(topic, envelope, payload, clock.instant()));
+        repository.save(OutboxEvent.builder()
+                .topic(topic)
+                .envelope(envelope)
+                .payload(payload)
+                .now(clock.instant())
+                .build());
     }
 }
