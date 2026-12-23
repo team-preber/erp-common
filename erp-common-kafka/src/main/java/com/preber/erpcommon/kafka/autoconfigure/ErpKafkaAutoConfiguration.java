@@ -18,7 +18,9 @@ import org.springframework.kafka.support.converter.ByteArrayJacksonJsonMessageCo
 import org.springframework.kafka.support.converter.RecordMessageConverter;
 import org.springframework.kafka.transaction.KafkaAwareTransactionManager;
 import org.springframework.util.Assert;
-import org.springframework.util.backoff.FixedBackOff;
+import org.springframework.util.backoff.BackOff;
+import org.springframework.util.backoff.ExponentialBackOff;
+import tools.jackson.core.JacksonException;
 import tools.jackson.databind.json.JsonMapper;
 
 @AutoConfiguration(after = KafkaAutoConfiguration.class)
@@ -46,8 +48,10 @@ public class ErpKafkaAutoConfiguration {
     CommonErrorHandler kafkaErrorHandler(
             KafkaTemplate<String, byte[]> kafkaTemplate,
             @Value("${erp.kafka.retry.interval-ms}") long interval,
+            @Value("${erp.kafka.retry.max-interval-ms}") long maxInterval,
             @Value("${erp.kafka.retry.max-retries}") long maxRetries) {
         Assert.isTrue(interval >= 0, "erp.kafka.retry.interval-ms는 0 이상이어야 합니다.");
+        Assert.isTrue(maxInterval >= interval, "erp.kafka.retry.max-interval-ms는 interval-ms 이상이어야 합니다.");
         Assert.isTrue(maxRetries >= 0, "erp.kafka.retry.max-retries는 0 이상이어야 합니다.");
 
         DeadLetterPublishingRecoverer recoverer = new DeadLetterPublishingRecoverer(kafkaTemplate);
@@ -55,6 +59,19 @@ public class ErpKafkaAutoConfiguration {
         // 원본과 같은 번호의 파티션이 DLT에 없으면 Kafka가 고른다. DLT 발행 실패는 복구 성공으로 처리하지 않는다.
         recoverer.setFailIfSendResultIsError(true);
 
-        return new DefaultErrorHandler(recoverer, new FixedBackOff(interval, maxRetries));
+        DefaultErrorHandler errorHandler =
+                new DefaultErrorHandler(recoverer, retryBackOff(interval, maxInterval, maxRetries));
+        // 리스너에서 payload를 변환하다 실패한 메시지는 다시 시도해도 같으므로 바로 DLT로 보낸다.
+        errorHandler.addNotRetryableExceptions(JacksonException.class);
+        return errorHandler;
+    }
+
+    // 여러 서버가 같은 시각에 다시 시도하지 않도록 간격을 20% 안에서 흔든다.
+    static BackOff retryBackOff(long interval, long maxInterval, long maxRetries) {
+        ExponentialBackOff backOff = new ExponentialBackOff(interval, 2);
+        backOff.setMaxInterval(maxInterval);
+        backOff.setMaxAttempts(maxRetries);
+        backOff.setJitter(interval / 5);
+        return backOff;
     }
 }

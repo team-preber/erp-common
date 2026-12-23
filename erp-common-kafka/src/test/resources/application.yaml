@@ -6,3 +6,4 @@ erp:
   kafka:
     retry:
       interval-ms: 100
+      max-retries: 3

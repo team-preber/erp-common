@@ -22,7 +22,7 @@ dependencies {
 | Producer | `acks=all`, `enable.idempotence=true`, `max.block.ms=10000` | 브로커 재전송으로 같은 메시지가 두 번 기록되지 않게 한다. 브로커에 연결할 수 없으면 10초 뒤 실패한다 |
 | Consumer | 자동 커밋 끔, `auto-offset-reset=earliest` | 리스너가 정상 처리한 뒤에만 오프셋을 커밋한다 |
 | Listener | `ack-mode=record` | 레코드 하나를 처리할 때마다 커밋한다 |
-| 재시도 | 1초 간격 3번 (`erp.kafka.retry.interval-ms`, `erp.kafka.retry.max-retries`) | 3번 재시도해도 실패하면 `{토픽}-dlt`로 원본 바이트를 보낸다 |
+| 재시도 | 1초부터 두 배씩, 최대 10초 간격으로 5번 (`erp.kafka.retry.interval-ms`, `max-interval-ms`, `max-retries`) | 약 25초 동안 재시도해도 실패하면 `{토픽}-dlt`로 원본 바이트를 보낸다. JSON 변환 실패는 재시도하지 않고 바로 보낸다. 간격은 20% 안에서 흔든다. 업무에 맞지 않으면 서비스의 `application.yaml`에서 바꾼다 |
 
 - JSON 변환에 실패한 메시지는 리스너를 실행하지 않고 DLT로 보낸다.
 - 공통 설정을 끄려면 `erp.kafka.enabled=false`를 쓴다. Spring Boot 기본 Kafka 빈은 그대로 남는다.
