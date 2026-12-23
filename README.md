@@ -251,10 +251,14 @@ implementation("com.preber:erp-common-inbox:$erpCommonVersion")
 
 ```java
 @KafkaListener(topics = "erp.inventory.commands", groupId = "erp-inventory.inbound")
-void onCommand(EventEnvelope<InboundRequestedPayload> command) {
+void onCommand(EventEnvelope<JsonNode> command) {
+    if (!"PurchaseOrder".equals(command.aggregateType()) || !"InboundRequested".equals(command.eventType())) {
+        return;   // SO 명령도 같은 토픽으로 들어온다
+    }
+    InboundRequestedPayload payload = jsonMapper.treeToValue(command.payload(), InboundRequestedPayload.class);
     inbox.process("erp-inventory.inbound", command,
             () -> {
-                stockService.receive(command.payload());
+                stockService.receive(payload);
                 outbox.write("erp.procurement.replies", EventEnvelope.replyTo(
                         command, "InboundCompleted", 1, InboundCompletedPayload.of(command), clock.instant()));
             },
