@@ -12,7 +12,7 @@ import tools.jackson.databind.json.JsonMapper;
 @RequiredArgsConstructor
 public class OutboxEventWriter {
 
-    private final OutboxEventRepository repository;
+    private final OutboxEventRepository outboxEventRepository;
     private final JsonMapper jsonMapper;
     private final Clock clock;
 
@@ -22,7 +22,7 @@ public class OutboxEventWriter {
             throw new IllegalStateException("Outbox 저장은 도메인 변경과 같은 트랜잭션 안에서 해야 합니다.");
         }
         String payload = jsonMapper.writeValueAsString(envelope.payload());
-        repository.save(OutboxEvent.builder()
+        outboxEventRepository.save(OutboxEvent.builder()
                 .topic(topic)
                 .envelope(envelope)
                 .payload(payload)

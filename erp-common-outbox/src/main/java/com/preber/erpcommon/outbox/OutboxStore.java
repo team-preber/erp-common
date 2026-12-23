@@ -19,7 +19,7 @@ public class OutboxStore {
 
     private static final int RECOVER_LIMIT = 100;
 
-    private final OutboxEventRepository repository;
+    private final OutboxEventRepository outboxEventRepository;
     private final TransactionTemplate transaction;
     private final Clock clock;
 
@@ -27,7 +27,7 @@ public class OutboxStore {
     public List<OutboxEvent> claim(int batchSize, Duration lease) {
         return transaction.execute(status -> {
             Instant now = clock.instant();
-            List<OutboxEvent> events = repository.findPublishable(now, batchSize);
+            List<OutboxEvent> events = outboxEventRepository.findPublishable(now, batchSize);
             events.forEach(event -> event.claim(UUID.randomUUID(), now.plus(lease)));
             return events.stream().sorted(Comparator.comparing(OutboxEvent::getId)).toList();
         });
@@ -52,14 +52,14 @@ public class OutboxStore {
     public int recoverExpired(int maxAttempts) {
         return transaction.execute(status -> {
             Instant now = clock.instant();
-            List<OutboxEvent> events = repository.findExpired(now, RECOVER_LIMIT);
+            List<OutboxEvent> events = outboxEventRepository.findExpired(now, RECOVER_LIMIT);
             events.forEach(event -> event.recover(maxAttempts, now));
             return events.size();
         });
     }
 
     public boolean requeueFailed(UUID eventId) {
-        return transaction.execute(status -> repository.findFailed(eventId)
+        return transaction.execute(status -> outboxEventRepository.findFailed(eventId)
                 .map(event -> {
                     event.requeue(clock.instant());
                     return true;
@@ -69,7 +69,7 @@ public class OutboxStore {
 
     public int requeueFailed(String topic, int limit) {
         return transaction.execute(status -> {
-            List<OutboxEvent> events = repository.findFailedByTopic(topic, Limit.of(limit));
+            List<OutboxEvent> events = outboxEventRepository.findFailedByTopic(topic, Limit.of(limit));
             events.forEach(event -> event.requeue(clock.instant()));
             return events.size();
         });
@@ -77,20 +77,20 @@ public class OutboxStore {
 
     public int deletePublishedBefore(Duration retention, int limit) {
         return transaction.execute(
-                status -> repository.deletePublishedBefore(clock.instant().minus(retention), limit));
+                status -> outboxEventRepository.deletePublishedBefore(clock.instant().minus(retention), limit));
     }
 
     public OutboxBacklog backlog() {
-        Duration oldestPendingAge = repository.findOldestPendingCreatedAt()
+        Duration oldestPendingAge = outboxEventRepository.findOldestPendingCreatedAt()
                 .map(createdAt -> Duration.between(createdAt, clock.instant()))
                 .orElse(Duration.ZERO);
-        return new OutboxBacklog(repository.countByStatus(OutboxStatus.PENDING),
-                repository.countByStatus(OutboxStatus.FAILED), oldestPendingAge);
+        return new OutboxBacklog(outboxEventRepository.countByStatus(OutboxStatus.PENDING),
+                outboxEventRepository.countByStatus(OutboxStatus.FAILED), oldestPendingAge);
     }
 
     // 선점이 만료되어 다른 인스턴스가 가져갔으면 token이 달라 false를 돌려준다.
     private boolean updateClaimed(Long id, UUID token, Consumer<OutboxEvent> update) {
-        return transaction.execute(status -> repository.findClaimed(id, token)
+        return transaction.execute(status -> outboxEventRepository.findClaimed(id, token)
                 .map(event -> {
                     update.accept(event);
                     return true;
