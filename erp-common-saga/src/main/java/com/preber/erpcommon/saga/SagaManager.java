@@ -6,6 +6,7 @@ import java.time.Instant;
 import java.util.Optional;
 import java.util.UUID;
 import java.util.function.BiConsumer;
+import lombok.RequiredArgsConstructor;
 import org.springframework.transaction.support.TransactionSynchronizationManager;
 import tools.jackson.databind.json.JsonMapper;
 
@@ -14,17 +15,12 @@ import tools.jackson.databind.json.JsonMapper;
  * 다음 단계와 보상 여부는 이 클래스를 쓰는 서비스가 정한다.
  * 다른 트랜잭션이 먼저 바꾼 Saga를 바꾸려 하면 ObjectOptimisticLockingFailureException이 난다.
  */
+@RequiredArgsConstructor
 public class SagaManager {
 
     private final SagaInstanceRepository repository;
     private final JsonMapper jsonMapper;
     private final Clock clock;
-
-    public SagaManager(SagaInstanceRepository repository, JsonMapper jsonMapper, Clock clock) {
-        this.repository = repository;
-        this.jsonMapper = jsonMapper;
-        this.clock = clock;
-    }
 
     public SagaInstance start(SagaStart start) {
         requireTransaction();
