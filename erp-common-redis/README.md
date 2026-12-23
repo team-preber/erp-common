@@ -55,7 +55,8 @@ return distributedLockExecutor.execute("erp-inventory:lock:stock:" + warehouseId
 - Lettuce의 연결 정보와 timeout을 재사용한다. Redisson은 코어 라이브러리를 사용하며 URL, Cluster, Sentinel, Master/Replica, 커스텀 SSL Bundle 구성은 지원하지 않는다.
 - 락 대기 시간은 호출자가 지정하며 leaseTime을 생략하여 30초 Watchdog을 사용한다.
 - 트랜잭션 밖에서 락을 획득하고 별도 Bean의 트랜잭션 메서드를 호출해 커밋 이후 락을 해제해야 한다.
-- 락 획득 실패는 LockAcquisitionException으로 처리한다. 해제 실패는 기록하고 업무 결과를 유지한다.
+- 대기 시간 안에 락을 얻지 못하면 LockTimeoutException, Redis 오류나 대기 중단이면 상위 타입인 LockAcquisitionException을 던진다. 해제 실패는 기록하고 업무 결과를 유지한다.
+- erp-common-web을 쓰는 서비스에서는 LockExceptionHandler가 두 예외를 409 `LOCK_CONFLICT`와 503 `LOCK_UNAVAILABLE`로 응답하고, 요청 정보와 락 키를 로그에 남긴다. 재시도나 전용 오류 코드가 필요한 곳에서만 LockTimeoutException, LockAcquisitionException 순서로 직접 잡는다. Kafka 컨슈머나 스케줄러에는 적용되지 않는다.
 - 재고 등의 DB 정합성 보장은 기존 DB 락 및 제약조건을 유지한다.
 
 ## 일반 Redis 및 인증

@@ -38,11 +38,12 @@ class DistributedLockExecutorTest {
     }
 
     @Test
-    @DisplayName("락 획득 실패 시 업무를 실행하거나 락을 해제하지 않는다")
+    @DisplayName("대기 시간 안에 락을 얻지 못하면 LockTimeoutException을 던지고 업무를 실행하거나 락을 해제하지 않는다")
     void doesNotRunWithoutLock() throws InterruptedException {
         when(lock.tryLock(3000, TimeUnit.MILLISECONDS)).thenReturn(false);
         Supplier<?> action = mock(Supplier.class);
-        assertThatThrownBy(() -> executor.execute(KEY, WAIT, action)).isInstanceOf(LockAcquisitionException.class);
+        assertThatThrownBy(() -> executor.execute(KEY, WAIT, action))
+                .isExactlyInstanceOf(LockTimeoutException.class);
         verifyNoInteractions(action);
         verify(lock, never()).unlock();
     }
@@ -53,7 +54,8 @@ class DistributedLockExecutorTest {
         when(lock.tryLock(3000, TimeUnit.MILLISECONDS)).thenThrow(new InterruptedException());
         Supplier<?> action = mock(Supplier.class);
         try {
-            assertThatThrownBy(() -> executor.execute(KEY, WAIT, action)).isInstanceOf(LockAcquisitionException.class);
+            assertThatThrownBy(() -> executor.execute(KEY, WAIT, action))
+                    .isExactlyInstanceOf(LockAcquisitionException.class);
             assertThat(Thread.currentThread().isInterrupted()).isTrue();
             verifyNoInteractions(action);
         } finally {
@@ -86,7 +88,8 @@ class DistributedLockExecutorTest {
     void doesNotRunOnConnectionFailure() throws InterruptedException {
         when(lock.tryLock(3000, TimeUnit.MILLISECONDS)).thenThrow(new IllegalStateException("Redis 연결 실패"));
         Supplier<?> action = mock(Supplier.class);
-        assertThatThrownBy(() -> executor.execute(KEY, WAIT, action)).isInstanceOf(LockAcquisitionException.class);
+        assertThatThrownBy(() -> executor.execute(KEY, WAIT, action))
+                .isExactlyInstanceOf(LockAcquisitionException.class);
         verifyNoInteractions(action);
     }
 }

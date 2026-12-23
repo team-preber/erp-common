@@ -5,7 +5,7 @@ import com.preber.erpcommon.redis.autoconfigure.ErpLockAutoConfiguration;
 import com.preber.erpcommon.redis.autoconfigure.ErpRedisConnectionAutoConfiguration;
 import com.preber.erpcommon.redis.cache.ErpCacheConfigurationFactory;
 import com.preber.erpcommon.redis.lock.DistributedLockExecutor;
-import com.preber.erpcommon.redis.lock.LockAcquisitionException;
+import com.preber.erpcommon.redis.lock.LockTimeoutException;
 import com.preber.erpcommon.testsupport.container.RedisContainerConfig;
 import java.time.Duration;
 import java.time.Instant;
@@ -107,7 +107,7 @@ class ErpRedisIntegrationTest {
             held.lock();
             try {
                 assertThatThrownBy(() -> other.execute(LOCK_KEY, Duration.ofMillis(100), () -> "unexpected"))
-                        .isInstanceOf(LockAcquisitionException.class);
+                        .isInstanceOf(LockTimeoutException.class);
                 assertThat(other.execute(LOCK_KEY + ":other", Duration.ofSeconds(1), () -> "ok")).isEqualTo("ok");
             } finally {
                 held.unlock();

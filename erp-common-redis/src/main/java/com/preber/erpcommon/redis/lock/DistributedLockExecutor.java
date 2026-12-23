@@ -32,7 +32,7 @@ public class DistributedLockExecutor {
         }
 
         if (!acquired) {
-            throw new LockAcquisitionException(key);
+            throw new LockTimeoutException(key);
         }
 
         try {
