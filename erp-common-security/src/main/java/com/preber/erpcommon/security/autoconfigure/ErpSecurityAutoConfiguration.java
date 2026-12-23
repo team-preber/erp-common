@@ -46,6 +46,9 @@ public class ErpSecurityAutoConfiguration {
     // Gateway가 서비스별 OpenAPI 문서를 모아갈 때 토큰 없이 열어둘 경로 리스트
     static final List<String> SWAGGER_PATHS = List.of("/v3/api-docs/**", "/swagger-ui/**", "/swagger-ui.html");
 
+    // Prometheus가 토큰 없이 지표를 수집할 경로
+    static final String METRICS_PATH = "/actuator/prometheus";
+
 
     @Bean
     @ConditionalOnMissingBean
@@ -73,6 +76,9 @@ public class ErpSecurityAutoConfiguration {
         List<String> permitPaths = new ArrayList<>(props.permitPaths());
         if (props.permitSwagger()) {
             permitPaths.addAll(SWAGGER_PATHS);
+        }
+        if (props.permitMetrics()) {
+            permitPaths.add(METRICS_PATH);
         }
 
         http.csrf(AbstractHttpConfigurer::disable)
