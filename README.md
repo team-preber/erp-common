@@ -238,3 +238,39 @@ public void updateItem(Long itemId, ItemUpdateRequest request) {
 | `erp.outbox.lease.expired` | 선점이 만료되어 복구한 횟수 |
 
 메트릭은 서비스에 Micrometer `MeterRegistry`가 있을 때만 등록되고, 건수는 15초마다 갱신된다. 같은 DB를 보는 인스턴스마다 같은 건수를 보고하므로 합계가 아니라 최댓값으로 본다.
+
+## erp-common-inbox
+
+같은 메시지가 다시 전달돼도 업무를 한 번만 실행한다. 처리 기록과 업무 변경을 한 트랜잭션에 저장한다.
+
+```kotlin
+implementation("com.preber:erp-common-inbox:$erpCommonVersion")
+```
+
+모듈의 `erp-schema/inbox.sql`을 서비스의 Flyway 파일로 복사한다.
+
+```java
+@KafkaListener(topics = "erp.inventory.commands", groupId = "erp-inventory.inbound")
+void onCommand(EventEnvelope<InboundRequestedPayload> command) {
+    inbox.process("erp-inventory.inbound", command,
+            () -> {
+                stockService.receive(command.payload());
+                outbox.write("erp.procurement.replies", EventEnvelope.replyTo(
+                        command, "InboundCompleted", 1, InboundCompletedPayload.of(command), clock.instant()));
+            },
+            StockException.class,   // 다시 시도해도 결과가 같은 업무 거절
+            rejection -> outbox.write("erp.procurement.replies", EventEnvelope.replyTo(
+                    command, "InboundFailed", 1, InboundFailedPayload.of(rejection), clock.instant())));
+}
+```
+
+- 이미 처리한 메시지면 업무를 실행하지 않고 `false`를 돌려준다. 첫 번째 인자(소비자 이름)는 `groupId`와 같게 짓는다.
+- 업무 거절이면 업무 변경을 모두 롤백하고, 새 트랜잭션에서 거절 결과를 남긴다. 업무 예외를 리스너에서 직접 잡으면 트랜잭션이 rollback-only가 되어 거절 결과도 저장되지 않으므로 이 메서드를 쓴다.
+- 거절로 정하지 않은 예외는 그대로 던져 Kafka 재시도와 DLT로 간다. 일시 장애까지 거절로 처리하지 않도록 예외 타입을 좁게 정한다.
+- Inbox는 같은 `eventId`만 막는다. 같은 업무가 새 `eventId`로 다시 오는 경우는 업무 키(예: 재고 이력의 PO 번호)의 유니크 제약으로 막는다.
+- 기본 재시도는 1초 간격 3번이라 DB 장애가 몇 초만 이어져도 DLT로 간다. 재고 명령처럼 잃으면 안 되는 메시지를 받는 서비스는 `erp.kafka.retry.interval-ms`와 `max-retries`를 늘린다.
+
+| 설정 (`erp.inbox.*`) | 기본값 | 설명 |
+| --- | --- | --- |
+| `retention` | `30d` | 처리 기록 보관 기간. Kafka 보관 기간과 DLT 재처리 기간보다 짧게 줄이지 않는다 |
+| `cleanup.enabled` | `true` | 보관 기간이 지난 기록을 지울지 여부 |
