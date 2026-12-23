@@ -3,6 +3,7 @@ package com.preber.erpcommon.kafka.event;
 import com.fasterxml.jackson.annotation.JsonFormat;
 import com.fasterxml.jackson.annotation.JsonIgnore;
 import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
+import com.fasterxml.jackson.annotation.JsonInclude;
 import java.time.Instant;
 import java.time.OffsetDateTime;
 import java.time.ZoneId;
@@ -16,6 +17,7 @@ import tools.jackson.databind.JsonNode;
  * 모르는 필드는 무시해, 필드를 더한 새 버전을 옛 소비자도 읽을 수 있게 한다.
  */
 @JsonIgnoreProperties(ignoreUnknown = true)
+@JsonInclude(JsonInclude.Include.NON_NULL)
 public record EventEnvelope<T>(
         UUID eventId,
         String eventType,
