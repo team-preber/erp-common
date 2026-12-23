@@ -26,7 +26,7 @@ public class ErpKafkaPublisher {
     }
 
     public CompletableFuture<SendResult<String, byte[]>> publish(String topic, EventEnvelope<?> envelope) {
-        // 키는 aggregateId라 같은 대상의 메시지가 같은 파티션에 순서대로 쌓인다.
+        // 키는 대상의 종류와 ID라 같은 대상의 메시지가 같은 파티션에 순서대로 쌓인다.
         ProducerRecord<String, byte[]> record =
                 new ProducerRecord<>(topic, envelope.key(), jsonMapper.writeValueAsBytes(envelope));
         record.headers().add(EventHeaders.EVENT_ID, envelope.eventId().toString().getBytes(StandardCharsets.UTF_8));

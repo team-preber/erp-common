@@ -41,7 +41,7 @@ class ErpKafkaPublisherTest {
     }
 
     @Test
-    @DisplayName("Envelope는 aggregateId를 키로, eventId와 eventType을 헤더로 발행한다")
+    @DisplayName("Envelope는 aggregateType과 aggregateId를 합쳐 키로, eventId와 eventType을 헤더로 발행한다")
     @SuppressWarnings("unchecked")
     void usesAggregateIdAsKeyAndAddsHeaders() {
         KafkaTemplate<String, byte[]> template = mock(KafkaTemplate.class);
@@ -50,7 +50,7 @@ class ErpKafkaPublisherTest {
         when(template.send(any(ProducerRecord.class))).thenReturn(future);
         ErpKafkaPublisher publisher = new ErpKafkaPublisher(template, mapper);
         EventEnvelope<ItemEvent> envelope = EventEnvelope.event(
-                "ITEM_UPDATED", 1, "ITEM", 1001L, 3L, new ItemEvent(1001L, "필터"),
+                "ItemUpdated", 1, "Item", 1001L, 3L, new ItemEvent(1001L, "필터"),
                 Instant.parse("2026-12-22T02:00:00Z"));
 
         assertThat(publisher.publish("erp.item.events", envelope)).isSameAs(future);
@@ -60,11 +60,11 @@ class ErpKafkaPublisherTest {
         ProducerRecord<String, byte[]> record = captor.getValue();
         assertThat(record.topic()).isEqualTo("erp.item.events");
         assertThat(record.partition()).isNull();
-        assertThat(record.key()).isEqualTo("1001");
+        assertThat(record.key()).isEqualTo("Item:1001");
         assertThat(new String(record.headers().lastHeader(EventHeaders.EVENT_ID).value(), StandardCharsets.UTF_8))
                 .isEqualTo(envelope.eventId().toString());
         assertThat(new String(record.headers().lastHeader(EventHeaders.EVENT_TYPE).value(), StandardCharsets.UTF_8))
-                .isEqualTo("ITEM_UPDATED");
+                .isEqualTo("ItemUpdated");
         assertThat(mapper.readValue(record.value(), new TypeReference<EventEnvelope<ItemEvent>>() {
         })).isEqualTo(envelope);
     }

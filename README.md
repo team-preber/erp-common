@@ -35,10 +35,10 @@ dependencies {
 ```json
 {
   "eventId": "550e8400-e29b-41d4-a716-446655440000",
-  "eventType": "ITEM_UPDATED",
+  "eventType": "ItemUpdated",
   "eventVersion": 1,
   "messageType": "EVENT",
-  "aggregateType": "ITEM",
+  "aggregateType": "Item",
   "aggregateId": 1001,
   "aggregateVersion": 3,
   "occurredAt": "2026-12-22T11:00:00+09:00",
@@ -56,10 +56,10 @@ dependencies {
 | 필드 | 필수 | 설명 |
 | --- | --- | --- |
 | `eventId` | O | 메시지 하나의 UUID. 같은 메시지를 다시 보낼 때도 같은 값을 쓴다. 소비자는 이 값으로 중복을 거른다 |
-| `eventType` | O | 무슨 일인지 (`ITEM_UPDATED`). 이름 규칙은 아래를 따른다 |
+| `eventType` | O | 무슨 일인지 (`ItemUpdated`). 이름 규칙은 아래를 따른다 |
 | `eventVersion` | O | payload 구조의 버전. 1부터 시작하고, 소비자가 읽지 못하게 바꿀 때만 올린다 |
 | `messageType` | O | `EVENT`(일어난 일 알림) 또는 `COMMAND`(다른 서비스에 작업 요청) |
-| `aggregateType`, `aggregateId` | O | 이벤트의 대상 (`ITEM`, 1001). `aggregateId`가 Kafka 키가 된다 |
+| `aggregateType`, `aggregateId` | O | 이벤트의 대상 (`Item`, 1001). 둘을 합친 `Item:1001`이 Kafka 키가 된다 |
 | `aggregateVersion` | | 대상의 변경 버전 (예: JPA `@Version`). 소비자가 오래된 이벤트를 버릴 때 쓴다 |
 | `occurredAt` | O | 일이 일어난 시각. 서울 시각(+09:00) ISO-8601 문자열. 생성 메서드에 `Instant`를 넘기면 서울 시각으로 바꿔 담는다 |
 | `correlationId` | 명령은 O | 하나의 업무 흐름(Saga)을 묶는 UUID. Orchestrator의 Saga ID를 그대로 쓴다. 결과 이벤트도 같은 값을 쓴다 |
@@ -76,13 +76,13 @@ private final ErpKafkaPublisher publisher;
 
 public void publishItemUpdated(Item item) {
     EventEnvelope<ItemUpdatedPayload> envelope = EventEnvelope.event(
-            "ITEM_UPDATED", 1, "ITEM", item.getId(), item.getVersion(),
+            "ItemUpdated", 1, "Item", item.getId(), item.getVersion(),
             ItemUpdatedPayload.from(item), clock.instant());
     publisher.publish("erp.item.events", envelope);
 }
 ```
 
-- Kafka 키는 `aggregateId` 문자열이다. 같은 대상의 메시지는 같은 파티션에 들어가 그 안에서 순서가 유지된다.
+- Kafka 키는 `{aggregateType}:{aggregateId}`(예: `PurchaseOrder:15`)다. PO와 SO처럼 종류가 다른 대상은 ID가 같아도 키가 겹치지 않는다. 같은 대상의 메시지는 같은 파티션에 들어가 그 안에서 순서가 유지된다.
 - 헤더 `erp-event-id`, `erp-event-type`에 `eventId`와 `eventType`을 함께 넣는다. 본문을 읽지 않고 거르거나 로그를 남길 때 쓴다.
 - `publish`는 브로커 응답을 기다리는 `CompletableFuture`를 돌려준다. 발행 성공을 기록해야 하면(Outbox) 결과를 확인한 뒤 기록한다.
 - 명령은 `EventEnvelope.command(...)`로 만들고 `correlationId`에 Saga ID를 넣는다. 명령 토픽은 명령을 받는 서비스의 토픽이다.
@@ -91,7 +91,7 @@ public void publishItemUpdated(Item item) {
 // Procurement: PO 입고 Saga 시작
 UUID sagaId = receivingSaga.start(order);   // saga_instances.saga_id
 EventEnvelope<InboundRequestedPayload> command = EventEnvelope.command(
-        "INBOUND_REQUESTED", 1, "PURCHASE_ORDER", order.getId(),
+        "InboundRequested", 1, "PurchaseOrder", order.getId(),
         InboundRequestedPayload.from(order), clock.instant(), sagaId, null);
 publisher.publish("erp.inventory.commands", command);
 ```
@@ -109,25 +109,25 @@ SO 출고도 PO 입고와 같은 방식이다. Sales가 Orchestrator, Inventory�
 ```java
 // Sales: SO 승인(출고) Saga 시작
 EventEnvelope<OutboundRequestedPayload> command = EventEnvelope.command(
-        "OUTBOUND_REQUESTED", 1, "SALES_ORDER", order.getId(),
+        "OutboundRequested", 1, "SalesOrder", order.getId(),
         OutboundRequestedPayload.from(order), clock.instant(), sagaId, null);
 publisher.publish("erp.inventory.commands", command);
 
 // Inventory: 재고 차감 후 결과
 EventEnvelope<OutboundCompletedPayload> reply = EventEnvelope.replyTo(
-        command, "OUTBOUND_COMPLETED", 1, OutboundCompletedPayload.of(movements), clock.instant());
+        command, "OutboundCompleted", 1, OutboundCompletedPayload.of(movements), clock.instant());
 publisher.publish("erp.sales.replies", reply);
 ```
 
 | 단계 | 서비스 | 메시지 | 토픽 |
 | --- | --- | --- | --- |
-| 1 | Sales | COMMAND `OUTBOUND_REQUESTED` (correlationId = Saga ID) | `erp.inventory.commands` |
-| 2 | Inventory | EVENT `OUTBOUND_COMPLETED` 또는 `OUTBOUND_FAILED` (`replyTo`) | `erp.sales.replies` |
+| 1 | Sales | COMMAND `OutboundRequested` (correlationId = Saga ID) | `erp.inventory.commands` |
+| 2 | Inventory | EVENT `OutboundCompleted` 또는 `OutboundFailed` (`replyTo`) | `erp.sales.replies` |
 | 3 | Sales | correlationId로 Saga를 찾아 SO 승인 완료 또는 복구 | |
 
 - `erp.inventory.commands`에는 PO 입고와 SO 출고 명령이 함께 들어온다. Inventory는 `aggregateType`과 `eventType`으로 나눈다.
-- Inventory는 명령의 `aggregateType`으로 답장 토픽을 고른다. `PURCHASE_ORDER`는 `erp.procurement.replies`, `SALES_ORDER`는 `erp.sales.replies`다. Procurement와 Sales는 자기 답장 토픽만 읽는다.
-- eventType 이름(`OUTBOUND_REQUESTED` 등)은 예시다. 실제 값은 Sales와 Inventory가 정한다.
+- Inventory는 명령의 `aggregateType`으로 답장 토픽을 고른다. `PurchaseOrder`는 `erp.procurement.replies`, `SalesOrder`는 `erp.sales.replies`다. Procurement와 Sales는 자기 답장 토픽만 읽는다.
+- eventType 이름(`OutboundRequested` 등)은 예시다. 실제 값은 Sales와 Inventory가 정한다.
 - 결과 이벤트가 늦거나 오지 않는 것은 실패가 아니다. 재고가 이미 반영됐을 수 있으므로 타임아웃만으로 되돌리지 않고 실제 반영 여부를 확인한다.
 
 ### 소비
@@ -137,7 +137,7 @@ publisher.publish("erp.sales.replies", reply);
 ```java
 @KafkaListener(topics = "erp.item.events", groupId = "erp-inventory.item-snapshot")
 void onItemEvent(EventEnvelope<JsonNode> envelope) {
-    if (!"ITEM_UPDATED".equals(envelope.eventType())) {
+    if (!"ItemUpdated".equals(envelope.eventType())) {
         return;   // 처리하지 않는 메시지
     }
     ItemUpdatedPayload payload = jsonMapper.treeToValue(envelope.payload(), ItemUpdatedPayload.class);
@@ -159,12 +159,12 @@ void onItemEvent(EventEnvelope<JsonNode> envelope) {
 | 명령 토픽 | `erp.{서비스}.commands` (명령을 받는 서비스 기준) | `erp.inventory.commands` |
 | 답장 토픽 | `erp.{서비스}.replies` (명령을 보낸 서비스 기준) | `erp.procurement.replies`, `erp.sales.replies` |
 | DLT | `{원래 토픽}-dlt` (자동) | `erp.item.events-dlt` |
-| `eventType` | 대문자 스네이크 케이스, 두 단어 이상 `{대상}_{동작}`, 100자 이하 | `ITEM_UPDATED`, `PURCHASE_ORDER_RECEIVED` |
-| `aggregateType` | 대문자 스네이크 케이스, 한 단어 이상, 100자 이하 | `ITEM`, `PURCHASE_ORDER` |
+| `eventType` | 파스칼 케이스, 두 단어 이상 `{대상}{동작}`, 100자 이하 | `ItemUpdated`, `PurchaseOrderReceived` |
+| `aggregateType` | 파스칼 케이스, 한 단어 이상, 100자 이하 | `Item`, `PurchaseOrder` |
 
-- `eventType`과 `aggregateType`의 형식(대문자 스네이크 케이스, 길이)은 `EventEnvelope`가 검사한다.
-- EVENT는 일어난 일을 과거형으로 짓는다: `ITEM_UPDATED`, `INBOUND_COMPLETED`, `INBOUND_FAILED`. 명령의 결과도 별도 유형 없이 EVENT로 보낸다.
-- COMMAND는 요청한 동작에 `_REQUESTED`를 붙인다: `INBOUND_REQUESTED`.
+- `eventType`과 `aggregateType`의 형식(파스칼 케이스, 길이)은 `EventEnvelope`가 검사한다.
+- EVENT는 일어난 일을 과거형으로 짓는다: `ItemUpdated`, `InboundCompleted`, `InboundFailed`. 명령의 결과도 별도 유형 없이 EVENT로 보낸다.
+- COMMAND는 요청한 동작에 `Requested`를 붙인다: `InboundRequested`.
 - 어미만으로는 EVENT와 COMMAND를 구분할 수 없으므로 코드는 어미를 검사하지 않는다. 구분은 `messageType`으로 한다.
 - 실제 `eventType` 값과 payload 타입은 보내는 서비스가 정하고 그 서비스 코드에 둔다.
 

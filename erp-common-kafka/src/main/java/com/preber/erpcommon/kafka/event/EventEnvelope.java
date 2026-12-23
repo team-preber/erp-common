@@ -38,9 +38,9 @@ public record EventEnvelope<T>(
     // ERP 업무 시간대. 발생 시각을 설계안 예시처럼 서울 시각(+09:00)으로 담는다.
     public static final ZoneId BUSINESS_ZONE = ZoneId.of("Asia/Seoul");
 
-    // eventType은 {대상}_{동작}처럼 두 단어 이상, aggregateType은 한 단어도 된다.
-    private static final Pattern EVENT_TYPE = Pattern.compile("[A-Z][A-Z0-9]*(_[A-Z0-9]+)+");
-    private static final Pattern AGGREGATE_TYPE = Pattern.compile("[A-Z][A-Z0-9]*(_[A-Z0-9]+)*");
+    // eventType은 {대상}{동작}처럼 두 단어 이상, aggregateType은 한 단어도 된다.
+    private static final Pattern EVENT_TYPE = Pattern.compile("([A-Z][a-z0-9]+){2,}");
+    private static final Pattern AGGREGATE_TYPE = Pattern.compile("([A-Z][a-z0-9]+)+");
 
     public EventEnvelope {
         require(eventId != null, "eventId는 필수입니다.");
@@ -78,10 +78,10 @@ public record EventEnvelope<T>(
                 command.correlationId(), command.eventId(), payload);
     }
 
-    // 같은 대상의 메시지가 같은 파티션에 들어가도록 aggregateId를 Kafka 키로 쓴다.
+    // 같은 대상의 메시지는 같은 파티션에 들어간다. 종류가 다른 대상은 ID가 같아도 키가 겹치지 않는다.
     @JsonIgnore
     public String key() {
-        return String.valueOf(aggregateId);
+        return aggregateType + ":" + aggregateId;
     }
 
     private static OffsetDateTime seoul(Instant instant) {
@@ -91,7 +91,7 @@ public record EventEnvelope<T>(
 
     private static void requireName(String value, Pattern pattern, String name) {
         require(value != null && value.length() <= MAX_NAME_LENGTH && pattern.matcher(value).matches(),
-                name + "는 대문자 스네이크 케이스, " + MAX_NAME_LENGTH + "자 이하여야 합니다: " + value);
+                name + "는 파스칼 케이스, " + MAX_NAME_LENGTH + "자 이하여야 합니다: " + value);
     }
 
     private static void require(boolean condition, String message) {

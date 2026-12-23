@@ -33,18 +33,18 @@ class EventEnvelopeTest {
     private final JsonMapper jsonMapper = JsonMapper.builder().build();
 
     private static EventEnvelope<ItemPayload> itemUpdated(Long aggregateVersion) {
-        return EventEnvelope.event("ITEM_UPDATED", 1, "ITEM", 1001L, aggregateVersion, PAYLOAD, OCCURRED_AT);
+        return EventEnvelope.event("ItemUpdated", 1, "Item", 1001L, aggregateVersion, PAYLOAD, OCCURRED_AT);
     }
 
     @Test
-    @DisplayName("이벤트를 만들면 새 eventId와 EVENT 유형을 갖고 키는 aggregateId 문자열이다")
+    @DisplayName("이벤트를 만들면 새 eventId와 EVENT 유형을 갖고 키는 aggregateType과 aggregateId를 합친 값이다")
     void createsEvent() {
         EventEnvelope<ItemPayload> envelope = itemUpdated(3L);
 
         assertThat(envelope.eventId()).isNotNull();
         assertThat(envelope.eventId()).isNotEqualTo(itemUpdated(3L).eventId());
         assertThat(envelope.messageType()).isEqualTo(MessageType.EVENT);
-        assertThat(envelope.key()).isEqualTo("1001");
+        assertThat(envelope.key()).isEqualTo("Item:1001");
         assertThat(envelope.aggregateVersion()).isEqualTo(3L);
         assertThat(envelope.correlationId()).isNull();
         assertThat(envelope.causationId()).isNull();
@@ -57,20 +57,20 @@ class EventEnvelopeTest {
         UUID causationId = UUID.randomUUID();
 
         EventEnvelope<ItemPayload> command = EventEnvelope.command(
-                "INBOUND_REQUESTED", 1, "PURCHASE_ORDER", 2001L, PAYLOAD, OCCURRED_AT, correlationId, causationId);
+                "InboundRequested", 1, "PurchaseOrder", 2001L, PAYLOAD, OCCURRED_AT, correlationId, causationId);
 
         assertThat(command.messageType()).isEqualTo(MessageType.COMMAND);
         assertThat(command.aggregateVersion()).isNull();
         assertThat(command.correlationId()).isEqualTo(correlationId);
         assertThat(command.causationId()).isEqualTo(causationId);
-        assertThat(command.key()).isEqualTo("2001");
+        assertThat(command.key()).isEqualTo("PurchaseOrder:2001");
     }
 
     @Test
     @DisplayName("명령은 correlationId가 필수다")
     void commandRequiresCorrelationId() {
         assertThatThrownBy(() -> EventEnvelope.command(
-                "INBOUND_REQUESTED", 1, "PURCHASE_ORDER", 2001L, PAYLOAD, OCCURRED_AT, null, null))
+                "InboundRequested", 1, "PurchaseOrder", 2001L, PAYLOAD, OCCURRED_AT, null, null))
                 .isInstanceOf(IllegalArgumentException.class);
     }
 
@@ -78,24 +78,24 @@ class EventEnvelopeTest {
         UUID id = UUID.randomUUID();
         return Stream.of(
                 Arguments.of("eventId null", (Supplier<Object>) () -> new EventEnvelope<>(
-                        null, "ITEM_UPDATED", 1, MessageType.EVENT, "ITEM", 1L, null, SEOUL_OCCURRED_AT, null, null,
+                        null, "ItemUpdated", 1, MessageType.EVENT, "Item", 1L, null, SEOUL_OCCURRED_AT, null, null,
                         PAYLOAD)),
                 Arguments.of("eventType null", (Supplier<Object>) () -> new EventEnvelope<>(
-                        id, null, 1, MessageType.EVENT, "ITEM", 1L, null, SEOUL_OCCURRED_AT, null, null, PAYLOAD)),
+                        id, null, 1, MessageType.EVENT, "Item", 1L, null, SEOUL_OCCURRED_AT, null, null, PAYLOAD)),
                 Arguments.of("eventVersion 0", (Supplier<Object>) () -> new EventEnvelope<>(
-                        id, "ITEM_UPDATED", 0, MessageType.EVENT, "ITEM", 1L, null, SEOUL_OCCURRED_AT, null, null,
+                        id, "ItemUpdated", 0, MessageType.EVENT, "Item", 1L, null, SEOUL_OCCURRED_AT, null, null,
                         PAYLOAD)),
                 Arguments.of("messageType null", (Supplier<Object>) () -> new EventEnvelope<>(
-                        id, "ITEM_UPDATED", 1, null, "ITEM", 1L, null, SEOUL_OCCURRED_AT, null, null, PAYLOAD)),
+                        id, "ItemUpdated", 1, null, "Item", 1L, null, SEOUL_OCCURRED_AT, null, null, PAYLOAD)),
                 Arguments.of("aggregateType 빈 문자열", (Supplier<Object>) () -> new EventEnvelope<>(
-                        id, "ITEM_UPDATED", 1, MessageType.EVENT, "", 1L, null, SEOUL_OCCURRED_AT, null, null, PAYLOAD)),
+                        id, "ItemUpdated", 1, MessageType.EVENT, "", 1L, null, SEOUL_OCCURRED_AT, null, null, PAYLOAD)),
                 Arguments.of("aggregateId null", (Supplier<Object>) () -> new EventEnvelope<>(
-                        id, "ITEM_UPDATED", 1, MessageType.EVENT, "ITEM", null, null, SEOUL_OCCURRED_AT, null, null,
+                        id, "ItemUpdated", 1, MessageType.EVENT, "Item", null, null, SEOUL_OCCURRED_AT, null, null,
                         PAYLOAD)),
                 Arguments.of("occurredAt null", (Supplier<Object>) () -> new EventEnvelope<>(
-                        id, "ITEM_UPDATED", 1, MessageType.EVENT, "ITEM", 1L, null, null, null, null, PAYLOAD)),
+                        id, "ItemUpdated", 1, MessageType.EVENT, "Item", 1L, null, null, null, null, PAYLOAD)),
                 Arguments.of("payload null", (Supplier<Object>) () -> new EventEnvelope<>(
-                        id, "ITEM_UPDATED", 1, MessageType.EVENT, "ITEM", 1L, null, SEOUL_OCCURRED_AT, null, null, null)));
+                        id, "ItemUpdated", 1, MessageType.EVENT, "Item", 1L, null, SEOUL_OCCURRED_AT, null, null, null)));
     }
 
     @ParameterizedTest(name = "{0}")
@@ -106,42 +106,42 @@ class EventEnvelopeTest {
     }
 
     @ParameterizedTest(name = "{0}")
-    @ValueSource(strings = {"ITEM", "item_updated", "Item_Updated", "ITEM-UPDATED", "ITEM__UPDATED",
-            "_ITEM_UPDATED", "ITEM_UPDATED_", "1ITEM_UPDATED", " ITEM_UPDATED", "ITEM UPDATED"})
-    @DisplayName("eventType이 두 단어 이상의 대문자 스네이크 케이스가 아니면 만들 수 없다")
+    @ValueSource(strings = {"Item", "ITEM", "ITEM_UPDATED", "itemUpdated", "Item_Updated", "item-updated", "ITEMUpdated",
+            "1ItemUpdated", " ItemUpdated", "Item Updated"})
+    @DisplayName("eventType이 두 단어 이상의 파스칼 케이스가 아니면 만들 수 없다")
     void rejectsInvalidEventTypeFormat(String eventType) {
-        assertThatThrownBy(() -> EventEnvelope.event(eventType, 1, "ITEM", 1L, null, PAYLOAD, OCCURRED_AT))
+        assertThatThrownBy(() -> EventEnvelope.event(eventType, 1, "Item", 1L, null, PAYLOAD, OCCURRED_AT))
                 .isInstanceOf(IllegalArgumentException.class);
     }
 
     @ParameterizedTest(name = "{0}")
-    @ValueSource(strings = {"item", "Purchase_Order", "PURCHASE-ORDER", "PURCHASE__ORDER", "_ITEM", "ITEM_"})
-    @DisplayName("aggregateType이 대문자 스네이크 케이스가 아니면 만들 수 없다")
+    @ValueSource(strings = {"item", "ITEM", "purchaseOrder", "Purchase_Order", "purchase-order", "PURCHASE_ORDER"})
+    @DisplayName("aggregateType이 파스칼 케이스가 아니면 만들 수 없다")
     void rejectsInvalidAggregateTypeFormat(String aggregateType) {
-        assertThatThrownBy(() -> EventEnvelope.event("ITEM_UPDATED", 1, aggregateType, 1L, null, PAYLOAD,
+        assertThatThrownBy(() -> EventEnvelope.event("ItemUpdated", 1, aggregateType, 1L, null, PAYLOAD,
                 OCCURRED_AT)).isInstanceOf(IllegalArgumentException.class);
     }
 
     @ParameterizedTest(name = "{0}")
-    @ValueSource(strings = {"ITEM", "PURCHASE_ORDER", "SALES_ORDER2"})
-    @DisplayName("aggregateType은 한 단어 이상의 대문자 스네이크 케이스면 된다")
+    @ValueSource(strings = {"Item", "PurchaseOrder", "SalesOrder2"})
+    @DisplayName("aggregateType은 한 단어 이상의 파스칼 케이스면 된다")
     void acceptsAggregateTypes(String aggregateType) {
-        assertThatCode(() -> EventEnvelope.event("ITEM_UPDATED", 1, aggregateType, 1L, null, PAYLOAD, OCCURRED_AT))
+        assertThatCode(() -> EventEnvelope.event("ItemUpdated", 1, aggregateType, 1L, null, PAYLOAD, OCCURRED_AT))
                 .doesNotThrowAnyException();
     }
 
     @Test
     @DisplayName("eventType과 aggregateType은 100자까지 허용한다")
     void limitsNameLength() {
-        String maxName = "A_" + "B".repeat(98);
-        String tooLongName = "A_" + "B".repeat(99);
+        String maxName = "AaB" + "b".repeat(97);
+        String tooLongName = "AaB" + "b".repeat(98);
 
         assertThat(maxName).hasSize(EventEnvelope.MAX_NAME_LENGTH);
         assertThatCode(() -> EventEnvelope.event(maxName, 1, maxName, 1L, null, PAYLOAD, OCCURRED_AT))
                 .doesNotThrowAnyException();
-        assertThatThrownBy(() -> EventEnvelope.event(tooLongName, 1, "ITEM", 1L, null, PAYLOAD, OCCURRED_AT))
+        assertThatThrownBy(() -> EventEnvelope.event(tooLongName, 1, "Item", 1L, null, PAYLOAD, OCCURRED_AT))
                 .isInstanceOf(IllegalArgumentException.class);
-        assertThatThrownBy(() -> EventEnvelope.event("ITEM_UPDATED", 1, tooLongName, 1L, null, PAYLOAD,
+        assertThatThrownBy(() -> EventEnvelope.event("ItemUpdated", 1, tooLongName, 1L, null, PAYLOAD,
                 OCCURRED_AT)).isInstanceOf(IllegalArgumentException.class);
     }
 
@@ -211,15 +211,15 @@ class EventEnvelopeTest {
     void repliesToCommand() {
         UUID sagaId = UUID.randomUUID();
         EventEnvelope<ItemPayload> command = EventEnvelope.command(
-                "OUTBOUND_REQUESTED", 1, "SALES_ORDER", 3001L, PAYLOAD, OCCURRED_AT, sagaId, null);
+                "OutboundRequested", 1, "SalesOrder", 3001L, PAYLOAD, OCCURRED_AT, sagaId, null);
 
         EventEnvelope<String> reply = EventEnvelope.replyTo(
-                command, "OUTBOUND_COMPLETED", 1, "출고 완료", Instant.parse("2026-12-22T02:00:05Z"));
+                command, "OutboundCompleted", 1, "출고 완료", Instant.parse("2026-12-22T02:00:05Z"));
 
         assertThat(reply.eventId()).isNotEqualTo(command.eventId());
         assertThat(reply.messageType()).isEqualTo(MessageType.EVENT);
-        assertThat(reply.eventType()).isEqualTo("OUTBOUND_COMPLETED");
-        assertThat(reply.aggregateType()).isEqualTo("SALES_ORDER");
+        assertThat(reply.eventType()).isEqualTo("OutboundCompleted");
+        assertThat(reply.aggregateType()).isEqualTo("SalesOrder");
         assertThat(reply.aggregateId()).isEqualTo(3001L);
         assertThat(reply.aggregateVersion()).isNull();
         assertThat(reply.correlationId()).isEqualTo(sagaId);
@@ -231,7 +231,7 @@ class EventEnvelopeTest {
     @Test
     @DisplayName("명령이 아닌 메시지에는 결과 이벤트를 만들 수 없다")
     void repliesOnlyToCommand() {
-        assertThatThrownBy(() -> EventEnvelope.replyTo(itemUpdated(3L), "ITEM_SYNCED", 1, PAYLOAD, OCCURRED_AT))
+        assertThatThrownBy(() -> EventEnvelope.replyTo(itemUpdated(3L), "ItemSynced", 1, PAYLOAD, OCCURRED_AT))
                 .isInstanceOf(IllegalArgumentException.class);
     }
 

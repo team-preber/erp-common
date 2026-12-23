@@ -105,14 +105,14 @@ class ErpKafkaIntegrationTest {
     @DisplayName("리스너는 Envelope의 payload를 선언한 타입으로 받고 헤더도 읽는다")
     void deliversTypedPayloadToListener() throws Exception {
         EventEnvelope<ItemEvent> envelope = EventEnvelope.event(
-                "ITEM_UPDATED", 1, "ITEM", 1L, 1L, EVENT, Instant.parse("2026-12-22T02:00:00Z"));
+                "ItemUpdated", 1, "Item", 1L, 1L, EVENT, Instant.parse("2026-12-22T02:00:00Z"));
 
         publisher.publish(KafkaTestApplication.ENVELOPE_TOPIC, envelope).get(10, TimeUnit.SECONDS);
 
         EventEnvelope<ItemEvent> received = listeners.envelopes.poll(30, TimeUnit.SECONDS);
         assertThat(received).isEqualTo(envelope);
         assertThat(received.payload()).isInstanceOf(ItemEvent.class);
-        assertThat(listeners.envelopeEventTypes.poll(5, TimeUnit.SECONDS)).isEqualTo("ITEM_UPDATED");
+        assertThat(listeners.envelopeEventTypes.poll(5, TimeUnit.SECONDS)).isEqualTo("ItemUpdated");
     }
 
     @Test
@@ -120,11 +120,11 @@ class ErpKafkaIntegrationTest {
     void samePartitionForSameAggregate() throws Exception {
         Instant now = Instant.parse("2026-12-22T02:00:00Z");
         SendResult<String, byte[]> first = publisher.publish(KafkaTestApplication.PARTITION_TOPIC,
-                EventEnvelope.event("ITEM_UPDATED", 1, "ITEM", 7L, 1L, EVENT, now)).get(10, TimeUnit.SECONDS);
+                EventEnvelope.event("ItemUpdated", 1, "Item", 7L, 1L, EVENT, now)).get(10, TimeUnit.SECONDS);
         SendResult<String, byte[]> second = publisher.publish(KafkaTestApplication.PARTITION_TOPIC,
-                EventEnvelope.event("ITEM_UPDATED", 1, "ITEM", 7L, 2L, EVENT, now)).get(10, TimeUnit.SECONDS);
+                EventEnvelope.event("ItemUpdated", 1, "Item", 7L, 2L, EVENT, now)).get(10, TimeUnit.SECONDS);
 
-        assertThat(first.getProducerRecord().key()).isEqualTo("7");
+        assertThat(first.getProducerRecord().key()).isEqualTo("Item:7");
         assertThat(second.getRecordMetadata().partition()).isEqualTo(first.getRecordMetadata().partition());
     }
 
