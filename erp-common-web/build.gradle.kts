@@ -26,6 +26,8 @@ dependencies {
 
     implementation("org.springframework.boot:spring-boot-autoconfigure")
     implementation("org.slf4j:slf4j-api")
+    // 지표를 Prometheus 형식으로 변환. Actuator가 있는 서비스에서만 /actuator/prometheus가 생긴다.
+    runtimeOnly("io.micrometer:micrometer-registry-prometheus")
     // 일시 직렬화 설정만 하므로 compileOnly. 서비스의 webmvc starter가 실제 클래스를 가져온다.
     compileOnly("org.springframework.boot:spring-boot-jackson")
     testImplementation("org.springframework.boot:spring-boot-jackson")

@@ -1,0 +1,8 @@
+spring:
+  application:
+    name: erp-common-kafka-test
+
+erp:
+  kafka:
+    retry:
+      interval-ms: 100
