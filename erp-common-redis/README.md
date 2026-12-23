@@ -47,10 +47,20 @@ erp:
 ```
 
 ```java
+@DistributedLock(key = "'erp-inventory:lock:stock:' + #warehouseId + ':' + #itemId", waitTime = 3)
+@Transactional
+public StockResponse adjust(Long warehouseId, Long itemId, StockAdjustRequest request) { ... }
+```
+
+메서드의 일부만 잠그거나 어노테이션을 쓰기 어려우면 같은 동작을 직접 호출한다.
+
+```java
 return distributedLockExecutor.execute("erp-inventory:lock:stock:" + warehouseId + ":" + itemId,
         Duration.ofSeconds(3), () -> stockService.adjust(command));
 ```
 
+- `@DistributedLock`은 다른 빈에서 호출할 때만 동작한다. 같은 클래스 안에서 호출하면 락 없이 실행되므로, 실제 Redis로 대기를 확인하는 테스트를 둔다.
+- 같은 메서드의 `@Transactional`은 락 안에서 시작하고 커밋한 뒤 락을 푼다. 이미 열린 트랜잭션 안에서 호출하면 락이 커밋보다 먼저 풀리므로 IllegalStateException을 던진다.
 - 비활성화가 기본값이다. 활성화할 때만 RedissonClient를 생성하고 종료 시 shutdown한다.
 - Lettuce의 연결 정보와 timeout을 재사용한다. Redisson은 코어 라이브러리를 사용하며 URL, Cluster, Sentinel, Master/Replica, 커스텀 SSL Bundle 구성은 지원하지 않는다.
 - 락 대기 시간은 호출자가 지정하며 leaseTime을 생략하여 30초 Watchdog을 사용한다.
