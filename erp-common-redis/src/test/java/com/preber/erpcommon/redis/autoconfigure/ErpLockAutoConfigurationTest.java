@@ -8,6 +8,7 @@ import org.redisson.config.SingleServerConfig;
 import org.springframework.boot.data.redis.autoconfigure.DataRedisConnectionDetails;
 import org.springframework.boot.data.redis.autoconfigure.DataRedisProperties;
 import org.springframework.boot.ssl.SslBundle;
+import org.springframework.boot.ssl.SslManagerBundle;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
@@ -40,6 +41,33 @@ class ErpLockAutoConfigurationTest {
         assertThat(server.getConnectTimeout()).isEqualTo(5000);
         assertThat(server.getTimeout()).isEqualTo(2000);
         assertThat(config.getLockWatchdogTimeout()).isEqualTo(30_000);
+    }
+
+    @Test
+    @DisplayName("TLS를 켜도 연결 정보에 SSL Bundle이 없으면 Lettuce와 같이 평문으로 연결한다")
+    void followsConnectionDetailsForTls() {
+        DataRedisProperties properties = new DataRedisProperties();
+        properties.getSsl().setEnabled(true);
+        DataRedisConnectionDetails details = mock(DataRedisConnectionDetails.class);
+        when(details.getStandalone()).thenReturn(DataRedisConnectionDetails.Standalone.of("localhost", 6379, 0));
+
+        Config config = configuration.createConfig(properties, details);
+
+        assertThat(config.useSingleServer().getAddress()).isEqualTo("redis://localhost:6379");
+    }
+
+    @Test
+    @DisplayName("연결 정보가 제공한 커스텀 SSL Bundle은 무시하지 않고 거절한다")
+    void rejectsCustomSslBundle() {
+        DataRedisProperties properties = new DataRedisProperties();
+        properties.getSsl().setEnabled(true);
+        DataRedisConnectionDetails details = mock(DataRedisConnectionDetails.class);
+        when(details.getStandalone()).thenReturn(DataRedisConnectionDetails.Standalone.of("redis.internal", 6380, 0));
+        SslManagerBundle managers = SslManagerBundle.from(null, null);
+        when(details.getSslBundle()).thenReturn(SslBundle.of(null, null, null, null, managers));
+
+        assertThatThrownBy(() -> configuration.createConfig(properties, details))
+                .isInstanceOf(IllegalArgumentException.class);
     }
 
     @Test

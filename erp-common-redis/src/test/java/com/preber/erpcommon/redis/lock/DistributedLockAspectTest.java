@@ -8,6 +8,8 @@ import org.junit.jupiter.api.Test;
 import org.mockito.InOrder;
 import org.redisson.api.RLock;
 import org.redisson.api.RedissonClient;
+import org.springframework.aop.aspectj.annotation.AspectJProxyFactory;
+import org.springframework.aop.support.AopUtils;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
@@ -66,6 +68,19 @@ class DistributedLockAspectTest {
     }
 
     @Test
+    @DisplayName("JDK 프록시에서도 구현 메서드의 파라미터 이름으로 락 키를 만든다")
+    void resolvesKeyWithImplementationParameterNames() {
+        AspectJProxyFactory factory = new AspectJProxyFactory(new InterfaceLockedService());
+        factory.setInterfaces(LockedOperation.class);
+        factory.addAspect(new DistributedLockAspect(new DistributedLockExecutor(redissonClient)));
+        LockedOperation operation = factory.getProxy();
+
+        assertThat(AopUtils.isJdkDynamicProxy(operation)).isTrue();
+        assertThat(operation.change(new Command(7L))).isEqualTo("changed");
+        verify(redissonClient).getLock("erp-test:lock:resource:7");
+    }
+
+    @Test
     @DisplayName("대기 시간 안에 락을 얻지 못하면 메서드를 실행하지 않고 LockTimeoutException을 던진다")
     void doesNotInvokeWithoutLock() throws InterruptedException {
         when(lock.tryLock(anyLong(), any())).thenReturn(false);
@@ -94,6 +109,20 @@ class DistributedLockAspectTest {
     }
 
     record Command(Long id) {
+    }
+
+    interface LockedOperation {
+
+        String change(Command request);
+    }
+
+    static class InterfaceLockedService implements LockedOperation {
+
+        @Override
+        @DistributedLock(key = "'erp-test:lock:resource:' + #command.id()")
+        public String change(Command command) {
+            return "changed";
+        }
     }
 
     static class LockedService {

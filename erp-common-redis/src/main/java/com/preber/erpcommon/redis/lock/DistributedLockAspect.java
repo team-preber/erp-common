@@ -6,6 +6,7 @@ import org.aspectj.lang.ProceedingJoinPoint;
 import org.aspectj.lang.annotation.Around;
 import org.aspectj.lang.annotation.Aspect;
 import org.aspectj.lang.reflect.MethodSignature;
+import org.springframework.aop.support.AopUtils;
 import org.springframework.context.expression.MethodBasedEvaluationContext;
 import org.springframework.core.DefaultParameterNameDiscoverer;
 import org.springframework.core.Ordered;
@@ -33,7 +34,9 @@ public class DistributedLockAspect {
 
     @Around("@annotation(distributedLock)")
     public Object executeWithLock(ProceedingJoinPoint joinPoint, DistributedLock distributedLock) {
-        Method method = ((MethodSignature) joinPoint.getSignature()).getMethod();
+        // JDK 프록시의 시그니처는 인터페이스 메서드이므로, 락 키가 참조하는 파라미터 이름을 가진 구현 메서드를 찾는다.
+        Method method = AopUtils.getMostSpecificMethod(
+                ((MethodSignature) joinPoint.getSignature()).getMethod(), joinPoint.getTarget().getClass());
         // 바깥 트랜잭션은 락을 푼 뒤에 커밋되어 락이 보호하지 못한다.
         if (TransactionSynchronizationManager.isActualTransactionActive()) {
             throw new IllegalStateException("@DistributedLock 메서드는 트랜잭션 안에서 호출할 수 없습니다: " + method);
