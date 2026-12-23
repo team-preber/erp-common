@@ -124,6 +124,7 @@ class ErpKafkaIntegrationTest {
         SendResult<String, byte[]> second = publisher.publish(KafkaTestApplication.PARTITION_TOPIC,
                 EventEnvelope.event("ITEM_UPDATED", 1, "ITEM", 7L, 2L, EVENT, now)).get(10, TimeUnit.SECONDS);
 
+        assertThat(first.getProducerRecord().key()).isEqualTo("7");
         assertThat(second.getRecordMetadata().partition()).isEqualTo(first.getRecordMetadata().partition());
     }
 
