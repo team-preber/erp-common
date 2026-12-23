@@ -253,11 +253,11 @@ void onCommand(EventEnvelope<InboundRequestedPayload> command) {
     inbox.process("erp-inventory.inbound", command,
             () -> {
                 stockService.receive(command.payload());
-                outbox.write("erp.inventory.events", EventEnvelope.replyTo(
+                outbox.write("erp.procurement.replies", EventEnvelope.replyTo(
                         command, "INBOUND_COMPLETED", 1, InboundCompletedPayload.of(command), clock.instant()));
             },
             StockException.class,   // 다시 시도해도 결과가 같은 업무 거절
-            rejection -> outbox.write("erp.inventory.events", EventEnvelope.replyTo(
+            rejection -> outbox.write("erp.procurement.replies", EventEnvelope.replyTo(
                     command, "INBOUND_FAILED", 1, InboundFailedPayload.of(rejection), clock.instant())));
 }
 ```
@@ -293,10 +293,10 @@ public void startReceiving(PurchaseOrder order) {
             order.getId(), InboundRequestedPayload.from(order), clock.instant(), saga.getSagaId(), null));
 }
 
-@KafkaListener(topics = "erp.inventory.events", groupId = "erp-procurement.receiving")
+@KafkaListener(topics = "erp.procurement.replies", groupId = "erp-procurement.receiving")
 void onResult(EventEnvelope<InboundResultPayload> result) {
     inbox.process("erp-procurement.receiving", result, () -> sagas.find(result.correlationId())
-            .filter(SagaInstance::isActive)   // 다른 서비스의 결과나 끝난 Saga의 늦은 결과는 무시한다
+            .filter(SagaInstance::isActive)   // 끝난 Saga의 늦은 결과는 무시한다
             .ifPresent(saga -> finish(saga, result)));
 }
 ```

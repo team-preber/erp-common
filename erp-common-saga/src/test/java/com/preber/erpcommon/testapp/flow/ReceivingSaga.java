@@ -61,7 +61,7 @@ public class ReceivingSaga {
         return saga.getSagaId();
     }
 
-    @KafkaListener(topics = ReceivingFlowApplication.EVENTS, groupId = "erp-procurement.receiving")
+    @KafkaListener(topics = ReceivingFlowApplication.REPLIES, groupId = "erp-procurement.receiving")
     void onResult(EventEnvelope<InboundResult> result) {
         inbox.process("erp-procurement.receiving", result, () -> sagas.find(result.correlationId())
                 .filter(SagaInstance::isActive)

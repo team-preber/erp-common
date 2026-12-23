@@ -11,7 +11,7 @@ import org.springframework.context.annotation.Bean;
 public class ReceivingFlowApplication {
 
     public static final String COMMANDS = "erp.inventory.commands";
-    public static final String EVENTS = "erp.inventory.events";
+    public static final String REPLIES = "erp.procurement.replies";
 
     @Bean
     NewTopic commandTopic() {
@@ -19,8 +19,8 @@ public class ReceivingFlowApplication {
     }
 
     @Bean
-    NewTopic eventTopic() {
-        return new NewTopic(EVENTS, 1, (short) 1);
+    NewTopic replyTopic() {
+        return new NewTopic(REPLIES, 1, (short) 1);
     }
 
     public record InboundRequested(Long purchaseOrderId, Long warehouseId, int quantity) {

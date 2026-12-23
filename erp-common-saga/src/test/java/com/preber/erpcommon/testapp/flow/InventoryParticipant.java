@@ -43,7 +43,7 @@ public class InventoryParticipant {
     }
 
     private void reply(EventEnvelope<InboundRequested> command, String eventType, String reason) {
-        outbox.write(ReceivingFlowApplication.EVENTS, EventEnvelope.replyTo(command, eventType, 1,
+        outbox.write(ReceivingFlowApplication.REPLIES, EventEnvelope.replyTo(command, eventType, 1,
                 new InboundResult(command.payload().purchaseOrderId(), reason), Instant.now()));
     }
 

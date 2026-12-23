@@ -127,7 +127,7 @@ class ReceivingSagaFlowTest {
         InboundResult payload = new InboundResult(purchaseOrderId, "늦은 결과");
         EventEnvelope<InboundResult> command = EventEnvelope.command("INBOUND_REQUESTED", 1, "PURCHASE_ORDER",
                 purchaseOrderId, payload, Instant.now(), sagaId, null);
-        transaction.executeWithoutResult(status -> outbox.write(ReceivingFlowApplication.EVENTS,
+        transaction.executeWithoutResult(status -> outbox.write(ReceivingFlowApplication.REPLIES,
                 EventEnvelope.replyTo(command, "INBOUND_FAILED", 1, payload, Instant.now())));
     }
 
