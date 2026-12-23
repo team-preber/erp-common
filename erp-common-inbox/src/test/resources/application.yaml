@@ -1,0 +1,19 @@
+spring:
+  application:
+    name: erp-common-inbox-test
+  jpa:
+    open-in-view: false
+    hibernate:
+      ddl-auto: validate
+  sql:
+    init:
+      mode: always
+      schema-locations: classpath:erp-schema/inbox.sql,classpath:test-schema.sql
+
+erp:
+  inbox:
+    cleanup:
+      enabled: false
+  kafka:
+    retry:
+      interval-ms: 100
