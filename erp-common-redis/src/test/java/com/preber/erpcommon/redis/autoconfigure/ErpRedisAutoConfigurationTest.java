@@ -2,6 +2,7 @@ package com.preber.erpcommon.redis.autoconfigure;
 
 import com.preber.erpcommon.redis.cache.ErpCacheConfigurationFactory;
 import com.preber.erpcommon.redis.lock.DistributedLockExecutor;
+import com.preber.erpcommon.redis.support.IsolatedEnvironmentInitializer;
 import java.time.Duration;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -27,6 +28,7 @@ import static org.mockito.Mockito.mock;
 class ErpRedisAutoConfigurationTest {
 
     private final ApplicationContextRunner runner = new ApplicationContextRunner()
+            .withInitializer(new IsolatedEnvironmentInitializer())
             .withConfiguration(AutoConfigurations.of(ErpRedisConnectionAutoConfiguration.class, DataRedisAutoConfiguration.class,
                     CacheAutoConfiguration.class, ErpCacheAutoConfiguration.class, ErpLockAutoConfiguration.class))
             .withPropertyValues("spring.application.name=erp-item");
@@ -34,7 +36,8 @@ class ErpRedisAutoConfigurationTest {
     @Test
     @DisplayName("기본 Redis 연결만 등록하고 캐시와 분산 락은 자동 활성화하지 않는다")
     void usesOnlyBootRedisByDefault() {
-        new ApplicationContextRunner().withUserConfiguration(AutoConfigurationTestApplication.class).run(context -> {
+        new ApplicationContextRunner().withInitializer(new IsolatedEnvironmentInitializer())
+                .withUserConfiguration(AutoConfigurationTestApplication.class).run(context -> {
             assertThat(context).hasSingleBean(LettuceConnectionFactory.class);
             assertThat(context).hasSingleBean(StringRedisTemplate.class);
             assertThat(context).doesNotHaveBean(ErpCacheConfigurationFactory.class);

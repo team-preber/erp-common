@@ -6,6 +6,7 @@ import com.preber.erpcommon.redis.autoconfigure.ErpRedisConnectionAutoConfigurat
 import com.preber.erpcommon.redis.cache.ErpCacheConfigurationFactory;
 import com.preber.erpcommon.redis.lock.DistributedLockExecutor;
 import com.preber.erpcommon.redis.lock.LockTimeoutException;
+import com.preber.erpcommon.redis.support.IsolatedEnvironmentInitializer;
 import com.preber.erpcommon.testsupport.container.RedisContainerConfig;
 import java.time.Duration;
 import java.time.Instant;
@@ -46,6 +47,7 @@ class ErpRedisIntegrationTest {
 
     private ApplicationContextRunner runner() {
         return new ApplicationContextRunner()
+                .withInitializer(new IsolatedEnvironmentInitializer())
                 .withConfiguration(AutoConfigurations.of(ErpRedisConnectionAutoConfiguration.class, DataRedisAutoConfiguration.class,
                         CacheAutoConfiguration.class, ErpCacheAutoConfiguration.class, ErpLockAutoConfiguration.class))
                 .withPropertyValues("spring.application.name=erp-item",

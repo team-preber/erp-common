@@ -2,6 +2,7 @@ package com.preber.erpcommon.redis;
 
 import com.preber.erpcommon.redis.autoconfigure.ErpLockAutoConfiguration;
 import com.preber.erpcommon.redis.autoconfigure.ErpRedisConnectionAutoConfiguration;
+import com.preber.erpcommon.redis.support.IsolatedEnvironmentInitializer;
 import com.preber.erpcommon.testsupport.container.EnableRedisTestContainer;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -24,6 +25,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 class RedisServiceConnectionTest {
 
     private final ApplicationContextRunner runner = new ApplicationContextRunner()
+            .withInitializer(new IsolatedEnvironmentInitializer())
             .withInitializer(new TestcontainersLifecycleApplicationContextInitializer())
             .withConfiguration(AutoConfigurations.of(
                     ServiceConnectionAutoConfiguration.class,
@@ -34,6 +36,8 @@ class RedisServiceConnectionTest {
             .withPropertyValues(
                     "REDIS_HOST=localhost",
                     "REDIS_PORT=1",
+                    // 컨테이너 연결 정보에는 SSL이 없으므로 이 값도 쓰이지 않아야 한다.
+                    "REDIS_SSL=true",
                     "erp.redis.lock.enabled=true");
 
     @Test
