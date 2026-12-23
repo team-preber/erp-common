@@ -2,14 +2,17 @@ package com.preber.erpcommon.kafka.autoconfigure;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 import java.util.concurrent.CompletableFuture;
+import java.util.stream.IntStream;
 import org.apache.kafka.clients.consumer.Consumer;
 import org.apache.kafka.clients.consumer.ConsumerRecord;
 import org.apache.kafka.clients.producer.ProducerRecord;
+import org.apache.kafka.common.PartitionInfo;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
@@ -55,8 +58,12 @@ class ErpKafkaErrorHandlerTest {
         byte[] payload = {1, 2, 3};
         ConsumerRecord<String, byte[]> record = new ConsumerRecord<>("item.updated", 2, 7L, "1", payload);
 
+        Consumer<?, ?> consumer = mock(Consumer.class);
+        when(consumer.partitionsFor(eq("item.updated-dlt"), any())).thenReturn(IntStream.range(0, 3)
+                .mapToObj(partition -> new PartitionInfo("item.updated-dlt", partition, null, null, null)).toList());
+
         boolean recovered = handler.handleOne(new ConversionException("JSON 변환 실패", new IllegalArgumentException()),
-                record, mock(Consumer.class), mock(MessageListenerContainer.class));
+                record, consumer, mock(MessageListenerContainer.class));
 
         assertThat(recovered).isFalse();
         ArgumentCaptor<ProducerRecord> captor = ArgumentCaptor.forClass(ProducerRecord.class);
