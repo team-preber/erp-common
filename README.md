@@ -125,27 +125,29 @@ publisher.publish("erp.sales.replies", reply);
 | 2 | Inventory | EVENT `OUTBOUND_COMPLETED` 또는 `OUTBOUND_FAILED` (`replyTo`) | `erp.sales.replies` |
 | 3 | Sales | correlationId로 Saga를 찾아 SO 승인 완료 또는 복구 | |
 
-- `erp.inventory.commands`에는 PO 입고와 SO 출고 명령이 함께 들어온다. Inventory는 `eventType`으로 나눈다.
+- `erp.inventory.commands`에는 PO 입고와 SO 출고 명령이 함께 들어온다. Inventory는 `aggregateType`과 `eventType`으로 나눈다.
 - Inventory는 명령의 `aggregateType`으로 답장 토픽을 고른다. `PURCHASE_ORDER`는 `erp.procurement.replies`, `SALES_ORDER`는 `erp.sales.replies`다. Procurement와 Sales는 자기 답장 토픽만 읽는다.
 - eventType 이름(`OUTBOUND_REQUESTED` 등)은 예시다. 실제 값은 Sales와 Inventory가 정한다.
 - 결과 이벤트가 늦거나 오지 않는 것은 실패가 아니다. 재고가 이미 반영됐을 수 있으므로 타임아웃만으로 되돌리지 않고 실제 반영 여부를 확인한다.
 
 ### 소비
 
-리스너 파라미터를 `EventEnvelope<payload 타입>`으로 선언하면 payload가 그 타입으로 변환된다.
+리스너는 `eventType`(필요하면 `aggregateType`)을 먼저 확인하고, 처리할 메시지만 payload를 변환한다. payload는 `JsonNode`로 받는다.
 
 ```java
 @KafkaListener(topics = "erp.item.events", groupId = "erp-inventory.item-snapshot")
-void onItemEvent(EventEnvelope<ItemUpdatedPayload> envelope,
-                 @Header(EventHeaders.EVENT_TYPE) String eventType) {
-    if (!"ITEM_UPDATED".equals(eventType)) {
-        return;
+void onItemEvent(EventEnvelope<JsonNode> envelope) {
+    if (!"ITEM_UPDATED".equals(envelope.eventType())) {
+        return;   // 처리하지 않는 메시지
     }
-    itemSnapshotService.apply(envelope.payload(), envelope.aggregateVersion());
+    ItemUpdatedPayload payload = jsonMapper.treeToValue(envelope.payload(), ItemUpdatedPayload.class);
+    itemSnapshotService.apply(payload, envelope.aggregateVersion());
 }
 ```
 
-- 한 토픽에 여러 `eventType`이 섞이므로 처리하지 않는 유형은 헤더로 먼저 거른다.
+- Jackson 3의 `tools.jackson.databind.JsonNode`와 `tools.jackson.databind.json.JsonMapper`를 쓴다.
+- 한 토픽에 형식이 다른 메시지가 섞일 수 있다. `EventEnvelope<ItemUpdatedPayload>`로 받으면 `eventType`을 확인하기 전에 변환하므로, 무시할 메시지도 변환 오류로 DLT에 들어갈 수 있다.
+- 토픽의 모든 메시지가 같은 형식임이 확실하면 `EventEnvelope<payload 타입>`으로 바로 받아도 된다.
 - `groupId`는 `{서비스}.{용도}`로 짓는다. 같은 토픽을 다른 용도로 읽으면 그룹을 나눈다.
 - 리스너가 예외를 던지면 재시도 후 DLT로 간다. 다시 시도해도 성공할 수 없는 업무 거절(예: 없는 대상)은 예외로 던지지 말고 그 서비스의 규칙대로 기록하고 끝낸다.
 
