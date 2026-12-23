@@ -7,12 +7,14 @@ import java.util.Comparator;
 import java.util.List;
 import java.util.UUID;
 import java.util.function.Consumer;
+import lombok.RequiredArgsConstructor;
 import org.springframework.data.domain.Limit;
 import org.springframework.transaction.support.TransactionTemplate;
 
 /**
  * Outbox 상태를 바꾼다. 메서드마다 짧은 트랜잭션 하나를 쓰고, Kafka로 보내는 동안에는 트랜잭션을 열어 두지 않는다.
  */
+@RequiredArgsConstructor
 public class OutboxStore {
 
     private static final int RECOVER_LIMIT = 100;
@@ -20,12 +22,6 @@ public class OutboxStore {
     private final OutboxEventRepository repository;
     private final TransactionTemplate transaction;
     private final Clock clock;
-
-    public OutboxStore(OutboxEventRepository repository, TransactionTemplate transaction, Clock clock) {
-        this.repository = repository;
-        this.transaction = transaction;
-        this.clock = clock;
-    }
 
     // 발행할 메시지를 가져와 이 인스턴스가 처리 중이라고 표시한다. 저장한 순서(id)로 돌려준다.
     public List<OutboxEvent> claim(int batchSize, Duration lease) {
