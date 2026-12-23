@@ -9,7 +9,6 @@ import java.util.function.BooleanSupplier;
 import java.util.function.Function;
 import java.util.stream.Collectors;
 import lombok.extern.slf4j.Slf4j;
-import org.springframework.data.domain.Limit;
 import org.springframework.transaction.support.TransactionTemplate;
 
 /**
@@ -68,7 +67,7 @@ public class SagaDeadlineMonitor {
     private Optional<SagaInstance> claimNext(Instant overdueAt) {
         return transaction.execute(status -> {
             Optional<SagaInstance> next =
-                    repository.findOverdue(overdueAt, handlers.keySet(), Limit.of(1)).stream().findFirst();
+                    repository.findOverdue(overdueAt, handlers.keySet(), 1).stream().findFirst();
             next.ifPresent(saga -> saga.postponeDeadline(clock.instant().plus(properties.recheckInterval())));
             return next;
         });

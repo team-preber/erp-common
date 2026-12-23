@@ -1,18 +1,13 @@
 package com.preber.erpcommon.saga;
 
-import jakarta.persistence.LockModeType;
-import jakarta.persistence.QueryHint;
 import java.time.Instant;
 import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
-import org.springframework.data.domain.Limit;
 import org.springframework.data.jpa.repository.JpaRepository;
-import org.springframework.data.jpa.repository.Lock;
 import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;
-import org.springframework.data.jpa.repository.QueryHints;
 import org.springframework.data.repository.query.Param;
 
 public interface SagaInstanceRepository extends JpaRepository<SagaInstance, Long> {
@@ -34,14 +29,14 @@ public interface SagaInstanceRepository extends JpaRepository<SagaInstance, Long
                            @Param("currentStep") String currentStep, @Param("context") String context,
                            @Param("deadlineAt") Instant deadlineAt, @Param("now") Instant now);
 
-    // -2는 FOR UPDATE SKIP LOCKED다. 다른 인스턴스가 확인 중인 Saga는 건너뛴다.
-    @Lock(LockModeType.PESSIMISTIC_WRITE)
-    @QueryHints(@QueryHint(name = "jakarta.persistence.lock.timeout", value = "-2"))
-    @Query("""
-            select s from SagaInstance s
-            where s.status in (RUNNING, COMPENSATING) and s.deadlineAt < :now and s.sagaType in :sagaTypes
-            order by s.deadlineAt
+    // SKIP LOCKED: 다른 인스턴스가 확인 중인 Saga는 기다리지 않고 건너뛴다.
+    @Query(nativeQuery = true, value = """
+            SELECT * FROM saga_instances
+            WHERE status IN ('RUNNING', 'COMPENSATING') AND deadline_at < :now AND saga_type IN (:sagaTypes)
+            ORDER BY deadline_at
+            LIMIT :limit
+            FOR UPDATE SKIP LOCKED
             """)
     List<SagaInstance> findOverdue(@Param("now") Instant now, @Param("sagaTypes") Collection<String> sagaTypes,
-                                   Limit limit);
+                                   @Param("limit") int limit);
 }
