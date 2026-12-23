@@ -56,6 +56,7 @@ class ErpSecurityAutoConfigurationTest {
             assertThat(props.roleClaim()).isEqualTo("role");
             assertThat(props.permitPaths()).containsExactly("/actuator/health/**");
             assertThat(props.permitSwagger()).isTrue();
+            assertThat(props.permitMetrics()).isTrue();
             assertThat(props.issuer()).isNull();
         });
     }
