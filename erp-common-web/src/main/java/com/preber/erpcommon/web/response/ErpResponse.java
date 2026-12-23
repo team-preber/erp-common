@@ -46,6 +46,11 @@ public final class ErpResponse<T> {
         return success(HttpStatus.CREATED, data);
     }
 
+    // 요청을 접수했고 처리는 나중에 끝난다. 결과는 조회 API로 확인한다.
+    public static <T> ErpResponse<T> accepted(T data) {
+        return success(HttpStatus.ACCEPTED, data);
+    }
+
     public static ErpResponse<Void> noContent() {
         return success(HttpStatus.NO_CONTENT, null);
     }

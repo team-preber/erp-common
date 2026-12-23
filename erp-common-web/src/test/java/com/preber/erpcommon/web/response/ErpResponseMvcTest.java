@@ -54,6 +54,15 @@ class ErpResponseMvcTest {
     }
 
     @Test
+    @DisplayName("접수만 하고 나중에 처리하면 실제 HTTP 상태를 202로 설정한다")
+    void setsTheActualStatusToAccepted() throws Exception {
+        mvc.perform(post("/test-resources/1/process"))
+                .andExpect(status().isAccepted())
+                .andExpect(jsonPath("$.status").value(202))
+                .andExpect(jsonPath("$.data").value("처리 중"));
+    }
+
+    @Test
     @DisplayName("HTTP 204 응답에는 본문과 Content-Type 헤더가 없다")
     void returnsNoBodyForNoContent() throws Exception {
         mvc.perform(delete("/test-resources/1"))
