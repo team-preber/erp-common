@@ -1,0 +1,16 @@
+spring:
+  application:
+    name: erp-common-outbox-test
+  jpa:
+    open-in-view: false
+    hibernate:
+      ddl-auto: validate
+  sql:
+    init:
+      mode: always
+      schema-locations: classpath:erp-schema/outbox.sql,classpath:test-schema.sql
+
+erp:
+  outbox:
+    relay:
+      enabled: false

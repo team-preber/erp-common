@@ -1,0 +1,4 @@
+CREATE TABLE test_orders (
+    id BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+    order_number VARCHAR(50) NOT NULL
+);

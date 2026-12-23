@@ -1,0 +1,2 @@
+com.preber.erpcommon.outbox.autoconfigure.ErpOutboxAutoConfiguration
+com.preber.erpcommon.outbox.autoconfigure.ErpOutboxMetricsAutoConfiguration
