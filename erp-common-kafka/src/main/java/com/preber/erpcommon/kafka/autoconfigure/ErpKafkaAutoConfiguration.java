@@ -52,8 +52,7 @@ public class ErpKafkaAutoConfiguration {
 
         DeadLetterPublishingRecoverer recoverer = new DeadLetterPublishingRecoverer(kafkaTemplate);
 
-        // 원본 파티션 번호를 유지하고 DLT 발행 실패는 복구 성공으로 처리하지 않는다.
-        recoverer.setVerifyPartition(false);
+        // 원본과 같은 번호의 파티션이 DLT에 없으면 Kafka가 고른다. DLT 발행 실패는 복구 성공으로 처리하지 않는다.
         recoverer.setFailIfSendResultIsError(true);
 
         return new DefaultErrorHandler(recoverer, new FixedBackOff(interval, maxRetries));
