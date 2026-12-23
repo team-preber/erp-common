@@ -8,6 +8,7 @@ import java.time.OffsetDateTime;
 import java.time.ZoneId;
 import java.util.UUID;
 import java.util.regex.Pattern;
+import tools.jackson.databind.JsonNode;
 
 /**
  * 서비스 간 Kafka 메시지의 공통 형식. 업무 데이터는 payload에, 추적과 중복 처리용 정보는 바깥에 둔다.
@@ -50,7 +51,8 @@ public record EventEnvelope<T>(
         require(aggregateId != null, "aggregateId는 필수입니다.");
         require(occurredAt != null, "occurredAt은 필수입니다.");
         require(messageType != MessageType.COMMAND || correlationId != null, "명령은 correlationId가 필수입니다.");
-        require(payload != null, "payload는 필수입니다.");
+        // payload를 JsonNode로 읽으면 JSON null이 Java null이 아닌 NullNode로 들어온다.
+        require(payload != null && !(payload instanceof JsonNode node && node.isNull()), "payload는 필수입니다.");
     }
 
     public static <T> EventEnvelope<T> event(String eventType, int eventVersion, String aggregateType,

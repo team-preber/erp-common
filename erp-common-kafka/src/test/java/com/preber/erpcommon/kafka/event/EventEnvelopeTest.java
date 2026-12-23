@@ -183,6 +183,21 @@ class EventEnvelopeTest {
     }
 
     @Test
+    @DisplayName("payload를 JsonNode로 받아도 JSON null은 거부하고 빈 객체는 읽는다")
+    void rejectsJsonNullPayload() {
+        TypeReference<EventEnvelope<JsonNode>> jsonEnvelope = new TypeReference<>() {
+        };
+        ObjectNode json = (ObjectNode) jsonMapper.readTree(jsonMapper.writeValueAsBytes(itemUpdated(3L)));
+
+        byte[] emptyPayload = jsonMapper.writeValueAsBytes(json.set("payload", jsonMapper.createObjectNode()));
+        assertThat(jsonMapper.readValue(emptyPayload, jsonEnvelope).payload().isEmpty()).isTrue();
+
+        byte[] nullPayload = jsonMapper.writeValueAsBytes(json.putNull("payload"));
+        assertThatThrownBy(() -> jsonMapper.readValue(nullPayload, jsonEnvelope))
+                .hasMessageContaining("payload는 필수입니다.");
+    }
+
+    @Test
     @DisplayName("발생 시각은 서울 시각(+09:00)으로 담는다")
     void storesOccurredAtInSeoulOffset() {
         EventEnvelope<ItemPayload> envelope = itemUpdated(3L);
