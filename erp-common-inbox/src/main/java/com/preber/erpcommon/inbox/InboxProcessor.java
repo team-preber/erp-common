@@ -15,14 +15,14 @@ import org.springframework.transaction.support.TransactionTemplate;
 @RequiredArgsConstructor
 public class InboxProcessor {
 
-    private final InboxEventRepository repository;
+    private final InboxEventRepository inboxEventRepository;
     private final TransactionTemplate transaction;
     private final Clock clock;
 
     // 새로 처리했으면 true, 이미 처리한 메시지면 action을 실행하지 않고 false를 돌려준다.
     public boolean process(String consumerName, EventEnvelope<?> envelope, Runnable action) {
         return transaction.execute(status -> {
-            if (repository.insertIfAbsent(consumerName, envelope.eventId(), clock.instant()) == 0) {
+            if (inboxEventRepository.insertIfAbsent(consumerName, envelope.eventId(), clock.instant()) == 0) {
                 return false;
             }
             action.run();
@@ -51,6 +51,6 @@ public class InboxProcessor {
 
     public int deleteProcessedBefore(Duration retention, int limit) {
         return transaction.execute(
-                status -> repository.deleteProcessedBefore(clock.instant().minus(retention), limit));
+                status -> inboxEventRepository.deleteProcessedBefore(clock.instant().minus(retention), limit));
     }
 }
