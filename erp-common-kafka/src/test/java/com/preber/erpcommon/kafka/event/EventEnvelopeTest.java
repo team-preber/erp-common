@@ -152,10 +152,21 @@ class EventEnvelopeTest {
 
         assertThat(Set.copyOf(json.propertyNames())).containsExactlyInAnyOrder(
                 "eventId", "eventType", "eventVersion", "messageType", "aggregateType", "aggregateId",
-                "aggregateVersion", "occurredAt", "correlationId", "causationId", "payload");
+                "aggregateVersion", "occurredAt", "payload");
         assertThat(json.get("occurredAt").asString()).isEqualTo("2026-12-22T11:00:00+09:00");
         assertThat(json.get("messageType").asString()).isEqualTo("EVENT");
         assertThat(json.get("aggregateId").asLong()).isEqualTo(1001L);
+    }
+
+    @Test
+    @DisplayName("값이 없는 선택 필드는 JSON에 쓰지 않는다")
+    void omitsNullOptionalFields() {
+        JsonNode json = jsonMapper.readTree(jsonMapper.writeValueAsBytes(itemUpdated(null)));
+
+        assertThat(json.has("aggregateVersion")).isFalse();
+        assertThat(json.has("correlationId")).isFalse();
+        assertThat(json.has("causationId")).isFalse();
+        assertThat(json.get("messageType").asString()).isEqualTo("EVENT");
     }
 
     @Test
