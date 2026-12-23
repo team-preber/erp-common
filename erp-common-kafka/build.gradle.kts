@@ -18,7 +18,7 @@ dependencies {
     api(platform(springBootBom))
     api("org.springframework.boot:spring-boot-starter-kafka")
 
-    implementation("org.springframework.boot:spring-boot-starter-jackson")
+    api("org.springframework.boot:spring-boot-starter-jackson")
 
     testImplementation("org.springframework.boot:spring-boot-starter-test")
     testImplementation(project(":erp-common-test-support"))
