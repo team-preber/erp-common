@@ -1,7 +1,6 @@
 package com.preber.erpcommon.outbox;
 
 import jakarta.persistence.LockModeType;
-import jakarta.persistence.QueryHint;
 import java.time.Instant;
 import java.util.List;
 import java.util.Optional;
@@ -11,29 +10,28 @@ import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Lock;
 import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;
-import org.springframework.data.jpa.repository.QueryHints;
 import org.springframework.data.repository.query.Param;
 
 public interface OutboxEventRepository extends JpaRepository<OutboxEvent, Long> {
 
-    String LOCK_TIMEOUT = "jakarta.persistence.lock.timeout";
-
-    // Hibernate는 -2를 FOR UPDATE SKIP LOCKED로 바꾼다. 다른 인스턴스가 잠근 행은 기다리지 않고 건너뛴다.
-    String SKIP_LOCKED = "-2";
-
-    @Lock(LockModeType.PESSIMISTIC_WRITE)
-    @QueryHints(@QueryHint(name = LOCK_TIMEOUT, value = SKIP_LOCKED))
-    @Query("""
-            select e from OutboxEvent e
-            where e.status = PENDING and e.nextRetryAt <= :now
-            order by e.nextRetryAt, e.id
+    // SKIP LOCKED: 다른 인스턴스가 잠근 행은 기다리지 않고 건너뛴다.
+    @Query(nativeQuery = true, value = """
+            SELECT * FROM outbox_events
+            WHERE status = 'PENDING' AND next_retry_at <= :now
+            ORDER BY next_retry_at, id
+            LIMIT :limit
+            FOR UPDATE SKIP LOCKED
             """)
-    List<OutboxEvent> findPublishable(@Param("now") Instant now, Limit limit);
+    List<OutboxEvent> findPublishable(@Param("now") Instant now, @Param("limit") int limit);
 
-    @Lock(LockModeType.PESSIMISTIC_WRITE)
-    @QueryHints(@QueryHint(name = LOCK_TIMEOUT, value = SKIP_LOCKED))
-    @Query("select e from OutboxEvent e where e.status = PROCESSING and e.lockedUntil < :now order by e.lockedUntil")
-    List<OutboxEvent> findExpired(@Param("now") Instant now, Limit limit);
+    @Query(nativeQuery = true, value = """
+            SELECT * FROM outbox_events
+            WHERE status = 'PROCESSING' AND locked_until < :now
+            ORDER BY locked_until
+            LIMIT :limit
+            FOR UPDATE SKIP LOCKED
+            """)
+    List<OutboxEvent> findExpired(@Param("now") Instant now, @Param("limit") int limit);
 
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     @Query("select e from OutboxEvent e where e.id = :id and e.processingToken = :token and e.status = PROCESSING")

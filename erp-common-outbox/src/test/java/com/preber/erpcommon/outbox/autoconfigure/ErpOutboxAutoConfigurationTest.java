@@ -2,6 +2,7 @@ package com.preber.erpcommon.outbox.autoconfigure;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyInt;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
@@ -124,7 +125,7 @@ class ErpOutboxAutoConfigurationTest {
                     assertThat(context).hasNotFailed();
                     // 백그라운드 발행과 겹치지 않게 멈춘 뒤 확인한다.
                     context.getBean("outboxRelayTask", PeriodicTask.class).stop();
-                    when(context.getBean(OutboxEventRepository.class).findExpired(any(), any()))
+                    when(context.getBean(OutboxEventRepository.class).findExpired(any(), anyInt()))
                             .thenReturn(List.of(mock(OutboxEvent.class)));
 
                     context.getBean(OutboxRelay.class).run(() -> true);

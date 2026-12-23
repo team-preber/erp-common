@@ -31,7 +31,7 @@ public class OutboxStore {
     public List<OutboxEvent> claim(int batchSize, Duration lease) {
         return transaction.execute(status -> {
             Instant now = clock.instant();
-            List<OutboxEvent> events = repository.findPublishable(now, Limit.of(batchSize));
+            List<OutboxEvent> events = repository.findPublishable(now, batchSize);
             events.forEach(event -> event.claim(UUID.randomUUID(), now.plus(lease)));
             return events.stream().sorted(Comparator.comparing(OutboxEvent::getId)).toList();
         });
@@ -56,7 +56,7 @@ public class OutboxStore {
     public int recoverExpired(int maxAttempts) {
         return transaction.execute(status -> {
             Instant now = clock.instant();
-            List<OutboxEvent> events = repository.findExpired(now, Limit.of(RECOVER_LIMIT));
+            List<OutboxEvent> events = repository.findExpired(now, RECOVER_LIMIT);
             events.forEach(event -> event.recover(maxAttempts, now));
             return events.size();
         });
