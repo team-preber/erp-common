@@ -1,5 +1,7 @@
 package com.preber.erpcommon.saga;
 
+import com.preber.erpcommon.saga.exception.SagaErrorCode;
+import com.preber.erpcommon.saga.exception.SagaException;
 import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
@@ -7,6 +9,7 @@ import java.util.Optional;
 import java.util.UUID;
 import java.util.function.BiConsumer;
 import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.transaction.support.TransactionSynchronizationManager;
 import tools.jackson.databind.json.JsonMapper;
 
@@ -15,6 +18,7 @@ import tools.jackson.databind.json.JsonMapper;
  * 다음 단계와 보상 여부는 이 클래스를 쓰는 서비스가 정한다.
  * 다른 트랜잭션이 먼저 바꾼 Saga를 바꾸려 하면 ObjectOptimisticLockingFailureException이 난다.
  */
+@Slf4j
 @RequiredArgsConstructor
 public class SagaManager {
 
@@ -30,7 +34,9 @@ public class SagaManager {
         int inserted = repository.insertIfNoneActive(sagaId, start.sagaType(), start.aggregateType(),
                 start.aggregateId(), start.firstStep(), context, deadline(now, start.timeout()), now);
         if (inserted == 0) {
-            throw new SagaAlreadyActiveException(start);
+            log.warn("진행 중인 Saga가 있어 시작하지 않습니다. sagaType={}, aggregateType={}, aggregateId={}",
+                    start.sagaType(), start.aggregateType(), start.aggregateId());
+            throw new SagaException(SagaErrorCode.SAGA_ALREADY_ACTIVE);
         }
         return repository.findBySagaId(sagaId).orElseThrow();
     }

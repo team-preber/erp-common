@@ -3,6 +3,8 @@ package com.preber.erpcommon.saga;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
+import com.preber.erpcommon.saga.exception.SagaErrorCode;
+import com.preber.erpcommon.saga.exception.SagaException;
 import com.preber.erpcommon.testapp.SagaTestApplication;
 import com.preber.erpcommon.testsupport.container.EnablePostgresTestContainer;
 import java.time.Duration;
@@ -89,7 +91,9 @@ class SagaManagerTest {
         start(2001L);
 
         transaction.executeWithoutResult(status -> {
-            assertThatThrownBy(() -> sagas.start(receiving(2001L))).isInstanceOf(SagaAlreadyActiveException.class);
+            assertThatThrownBy(() -> sagas.start(receiving(2001L)))
+                    .isInstanceOfSatisfying(SagaException.class, exception ->
+                            assertThat(exception.getErrorCode()).isEqualTo(SagaErrorCode.SAGA_ALREADY_ACTIVE));
             assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM saga_instances", Long.class)).isEqualTo(1);
         });
         assertThat(start(2002L).getStatus()).isEqualTo(SagaStatus.RUNNING);

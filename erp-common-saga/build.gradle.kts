@@ -17,6 +17,7 @@ val springBootBom = "org.springframework.boot:spring-boot-dependencies:4.2.0"
 dependencies {
     api(platform(springBootBom))
     api(project(":erp-common-kafka"))
+    api(project(":erp-common-web"))
     api("org.springframework.boot:spring-boot-starter-data-jpa")
 
     implementation("org.springframework.boot:spring-boot-starter-jackson")

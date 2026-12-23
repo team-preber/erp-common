@@ -308,7 +308,7 @@ void onResult(EventEnvelope<InboundResultPayload> result) {
 ```
 
 - 상태는 `RUNNING → COMPLETED, FAILED, COMPENSATING`, `COMPENSATING → COMPENSATED, FAILED`로만 바뀐다. 끝난 Saga를 바꾸면 `IllegalStateException`이 난다.
-- 같은 대상에 진행 중인 Saga가 있으면 `start`가 `SagaAlreadyActiveException`을 던진다. 끝난 뒤에는 새 Saga ID로 다시 시작할 수 있다.
+- 같은 대상에 진행 중인 Saga가 있으면 `start`가 `SagaException`(`SAGA_ALREADY_ACTIVE`)을 던지고 API는 409로 응답한다. 끝난 뒤에는 새 Saga ID로 다시 시작할 수 있다.
 - 다른 트랜잭션이 먼저 바꾼 Saga를 바꾸려 하면 `ObjectOptimisticLockingFailureException`이 난다. 리스너에서는 재시도로 해결된다.
 
 **기한이 지난 Saga**
