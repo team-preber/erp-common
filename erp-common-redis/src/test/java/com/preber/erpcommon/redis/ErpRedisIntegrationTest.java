@@ -4,7 +4,7 @@ import com.preber.erpcommon.redis.autoconfigure.ErpCacheAutoConfiguration;
 import com.preber.erpcommon.redis.autoconfigure.ErpLockAutoConfiguration;
 import com.preber.erpcommon.redis.autoconfigure.ErpRedisConnectionAutoConfiguration;
 import com.preber.erpcommon.redis.cache.ErpCacheConfigurationFactory;
-import com.preber.erpcommon.redis.lock.DistributedLockExecutor;
+import com.preber.erpcommon.redis.lock.DistributedLock;
 import com.preber.erpcommon.redis.lock.LockTimeoutException;
 import com.preber.erpcommon.redis.support.IsolatedEnvironmentInitializer;
 import com.preber.erpcommon.testsupport.container.RedisContainerConfig;
@@ -25,6 +25,7 @@ import org.springframework.cache.CacheManager;
 import org.springframework.cache.annotation.EnableCaching;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
+import org.springframework.context.annotation.EnableAspectJAutoProxy;
 import org.springframework.data.redis.core.StringRedisTemplate;
 import org.springframework.transaction.support.TransactionSynchronization;
 import org.springframework.transaction.support.TransactionSynchronizationManager;
@@ -102,19 +103,20 @@ class ErpRedisIntegrationTest {
     @Test
     @DisplayName("서로 다른 RedissonClient는 같은 키에서 경합하고 다른 키에서는 실행한다")
     void locksAcrossClients() {
-        ApplicationContextRunner lockRunner = runner().withPropertyValues("erp.redis.lock.enabled=true");
+        ApplicationContextRunner lockRunner = runner().withPropertyValues("erp.redis.lock.enabled=true")
+                .withUserConfiguration(TestLockConfig.class);
         lockRunner.run(first -> lockRunner.run(second -> {
             RLock held = first.getBean(RedissonClient.class).getLock(LOCK_KEY);
-            DistributedLockExecutor other = second.getBean(DistributedLockExecutor.class);
+            LockedService other = second.getBean(LockedService.class);
             held.lock();
             try {
-                assertThatThrownBy(() -> other.execute(LOCK_KEY, Duration.ofMillis(100), () -> "unexpected"))
+                assertThatThrownBy(() -> other.run(LOCK_KEY))
                         .isInstanceOf(LockTimeoutException.class);
-                assertThat(other.execute(LOCK_KEY + ":other", Duration.ofSeconds(1), () -> "ok")).isEqualTo("ok");
+                assertThat(other.run(LOCK_KEY + ":other")).isEqualTo("ok");
             } finally {
                 held.unlock();
             }
-            assertThat(other.execute(LOCK_KEY, Duration.ofSeconds(1), () -> "ok")).isEqualTo("ok");
+            assertThat(other.run(LOCK_KEY)).isEqualTo("ok");
         }));
     }
 
@@ -126,6 +128,24 @@ class ErpRedisIntegrationTest {
         RedisCacheManagerBuilderCustomizer itemCacheCustomizer(ErpCacheConfigurationFactory factory) {
             return builder -> builder.withCacheConfiguration("item-detail",
                     factory.create(ItemResponse.class, Duration.ofMinutes(10)));
+        }
+    }
+
+    @Configuration(proxyBeanMethods = false)
+    @EnableAspectJAutoProxy(proxyTargetClass = true)
+    static class TestLockConfig {
+
+        @Bean
+        LockedService lockedService() {
+            return new LockedService();
+        }
+    }
+
+    static class LockedService {
+
+        @DistributedLock(key = "#key", waitTime = 500, timeUnit = TimeUnit.MILLISECONDS)
+        public String run(String key) {
+            return "ok";
         }
     }
 

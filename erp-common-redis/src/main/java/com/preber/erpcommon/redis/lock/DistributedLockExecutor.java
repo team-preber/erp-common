@@ -8,17 +8,18 @@ import org.redisson.api.RedissonClient;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
-public class DistributedLockExecutor {
+// 서비스는 트랜잭션 검사를 거치는 @DistributedLock만 사용하도록 패키지 밖에 공개하지 않는다.
+class DistributedLockExecutor {
 
     private static final Logger log = LoggerFactory.getLogger(DistributedLockExecutor.class);
 
     private final RedissonClient redissonClient;
 
-    public DistributedLockExecutor(RedissonClient redissonClient) {
+    DistributedLockExecutor(RedissonClient redissonClient) {
         this.redissonClient = redissonClient;
     }
 
-    public <T> T execute(String key, Duration waitTime, Supplier<T> action) {
+    <T> T execute(String key, Duration waitTime, Supplier<T> action) {
         RLock lock;
         boolean acquired;
         try {

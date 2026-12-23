@@ -1,7 +1,6 @@
 package com.preber.erpcommon.redis.autoconfigure;
 
 import com.preber.erpcommon.redis.lock.DistributedLockAspect;
-import com.preber.erpcommon.redis.lock.DistributedLockExecutor;
 import java.security.NoSuchAlgorithmException;
 import java.time.Duration;
 import java.util.Objects;
@@ -31,14 +30,8 @@ public class ErpLockAutoConfiguration {
 
     @Bean
     @ConditionalOnMissingBean
-    DistributedLockExecutor distributedLockExecutor(RedissonClient redissonClient) {
-        return new DistributedLockExecutor(redissonClient);
-    }
-
-    @Bean
-    @ConditionalOnMissingBean
-    DistributedLockAspect distributedLockAspect(DistributedLockExecutor distributedLockExecutor) {
-        return new DistributedLockAspect(distributedLockExecutor);
+    DistributedLockAspect distributedLockAspect(RedissonClient redissonClient) {
+        return new DistributedLockAspect(redissonClient);
     }
 
     Config createConfig(DataRedisProperties properties, DataRedisConnectionDetails connectionDetails) {

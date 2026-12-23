@@ -6,6 +6,7 @@ import org.aspectj.lang.ProceedingJoinPoint;
 import org.aspectj.lang.annotation.Around;
 import org.aspectj.lang.annotation.Aspect;
 import org.aspectj.lang.reflect.MethodSignature;
+import org.redisson.api.RedissonClient;
 import org.springframework.aop.support.AopUtils;
 import org.springframework.context.expression.MethodBasedEvaluationContext;
 import org.springframework.core.DefaultParameterNameDiscoverer;
@@ -28,8 +29,8 @@ public class DistributedLockAspect {
     private final ParameterNameDiscoverer parameterNameDiscoverer = new DefaultParameterNameDiscoverer();
     private final DistributedLockExecutor distributedLockExecutor;
 
-    public DistributedLockAspect(DistributedLockExecutor distributedLockExecutor) {
-        this.distributedLockExecutor = distributedLockExecutor;
+    public DistributedLockAspect(RedissonClient redissonClient) {
+        this.distributedLockExecutor = new DistributedLockExecutor(redissonClient);
     }
 
     @Around("@annotation(distributedLock)")

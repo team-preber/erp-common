@@ -72,7 +72,7 @@ class DistributedLockAspectTest {
     void resolvesKeyWithImplementationParameterNames() {
         AspectJProxyFactory factory = new AspectJProxyFactory(new InterfaceLockedService());
         factory.setInterfaces(LockedOperation.class);
-        factory.addAspect(new DistributedLockAspect(new DistributedLockExecutor(redissonClient)));
+        factory.addAspect(new DistributedLockAspect(redissonClient));
         LockedOperation operation = factory.getProxy();
 
         assertThat(AopUtils.isJdkDynamicProxy(operation)).isTrue();
@@ -147,7 +147,7 @@ class DistributedLockAspectTest {
 
         @Bean
         DistributedLockAspect distributedLockAspect(RedissonClient redissonClient) {
-            return new DistributedLockAspect(new DistributedLockExecutor(redissonClient));
+            return new DistributedLockAspect(redissonClient);
         }
 
         @Bean

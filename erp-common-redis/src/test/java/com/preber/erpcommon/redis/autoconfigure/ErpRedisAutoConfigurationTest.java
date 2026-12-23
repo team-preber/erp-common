@@ -1,7 +1,7 @@
 package com.preber.erpcommon.redis.autoconfigure;
 
 import com.preber.erpcommon.redis.cache.ErpCacheConfigurationFactory;
-import com.preber.erpcommon.redis.lock.DistributedLockExecutor;
+import com.preber.erpcommon.redis.lock.DistributedLockAspect;
 import com.preber.erpcommon.redis.support.IsolatedEnvironmentInitializer;
 import java.time.Duration;
 import org.junit.jupiter.api.DisplayName;
@@ -42,7 +42,7 @@ class ErpRedisAutoConfigurationTest {
             assertThat(context).hasSingleBean(StringRedisTemplate.class);
             assertThat(context).doesNotHaveBean(ErpCacheConfigurationFactory.class);
             assertThat(context).doesNotHaveBean(RedissonClient.class);
-            assertThat(context).doesNotHaveBean(DistributedLockExecutor.class);
+            assertThat(context).doesNotHaveBean(DistributedLockAspect.class);
 
             DataRedisProperties properties = context.getBean(DataRedisProperties.class);
             assertThat(properties.getHost()).isEqualTo("localhost");
@@ -112,7 +112,7 @@ class ErpRedisAutoConfigurationTest {
                 .run(context -> {
                     assertThat(context.getBean(ErpCacheConfigurationFactory.class)).isSameAs(factory);
                     assertThat(context.getBean(RedissonClient.class)).isSameAs(client);
-                    assertThat(context).hasSingleBean(DistributedLockExecutor.class);
+                    assertThat(context).hasSingleBean(DistributedLockAspect.class);
                     assertThat(context).hasSingleBean(LettuceConnectionFactory.class);
                 });
     }
