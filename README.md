@@ -102,7 +102,7 @@ publisher.publish("erp.inventory.commands", command);
 
 - 명령의 `aggregateType`, `aggregateId`, `correlationId`를 그대로 이어받는다.
 - `causationId`는 명령의 `eventId`, `messageType`은 `EVENT`다. 명령이 아닌 메시지에는 만들 수 없다.
-- 결과는 처리한 서비스의 이벤트 토픽으로 보낸다. Orchestrator는 `correlationId`로 자기 Saga를 찾는다.
+- 결과는 명령을 보낸 서비스의 답장 토픽(`erp.{서비스}.replies`)으로 보낸다. Orchestrator는 `correlationId`로 자기 Saga를 찾는다.
 
 SO 출고도 PO 입고와 같은 방식이다. Sales가 Orchestrator, Inventory가 참여자다.
 
@@ -116,17 +116,17 @@ publisher.publish("erp.inventory.commands", command);
 // Inventory: 재고 차감 후 결과
 EventEnvelope<OutboundCompletedPayload> reply = EventEnvelope.replyTo(
         command, "OUTBOUND_COMPLETED", 1, OutboundCompletedPayload.of(movements), clock.instant());
-publisher.publish("erp.inventory.events", reply);
+publisher.publish("erp.sales.replies", reply);
 ```
 
 | 단계 | 서비스 | 메시지 | 토픽 |
 | --- | --- | --- | --- |
 | 1 | Sales | COMMAND `OUTBOUND_REQUESTED` (correlationId = Saga ID) | `erp.inventory.commands` |
-| 2 | Inventory | EVENT `OUTBOUND_COMPLETED` 또는 `OUTBOUND_FAILED` (`replyTo`) | `erp.inventory.events` |
+| 2 | Inventory | EVENT `OUTBOUND_COMPLETED` 또는 `OUTBOUND_FAILED` (`replyTo`) | `erp.sales.replies` |
 | 3 | Sales | correlationId로 Saga를 찾아 SO 승인 완료 또는 복구 | |
 
 - `erp.inventory.commands`에는 PO 입고와 SO 출고 명령이 함께 들어온다. Inventory는 `eventType`으로 나눈다.
-- `erp.inventory.events`의 결과는 Procurement와 Sales가 함께 읽는다. 각자 `aggregateType`(`PURCHASE_ORDER`, `SALES_ORDER`)과 자기 Saga 테이블로 자기 결과만 처리한다.
+- Inventory는 명령의 `aggregateType`으로 답장 토픽을 고른다. `PURCHASE_ORDER`는 `erp.procurement.replies`, `SALES_ORDER`는 `erp.sales.replies`다. Procurement와 Sales는 자기 답장 토픽만 읽는다.
 - eventType 이름(`OUTBOUND_REQUESTED` 등)은 예시다. 실제 값은 Sales와 Inventory가 정한다.
 - 결과 이벤트가 늦거나 오지 않는 것은 실패가 아니다. 재고가 이미 반영됐을 수 있으므로 타임아웃만으로 되돌리지 않고 실제 반영 여부를 확인한다.
 
@@ -153,8 +153,9 @@ void onItemEvent(EventEnvelope<ItemUpdatedPayload> envelope,
 
 | 대상 | 규칙 | 예시 |
 | --- | --- | --- |
-| 이벤트 토픽 | `erp.{서비스}.events` | `erp.item.events`, `erp.inventory.events` |
+| 이벤트 토픽 | `erp.{서비스}.events` | `erp.item.events` |
 | 명령 토픽 | `erp.{서비스}.commands` (명령을 받는 서비스 기준) | `erp.inventory.commands` |
+| 답장 토픽 | `erp.{서비스}.replies` (명령을 보낸 서비스 기준) | `erp.procurement.replies`, `erp.sales.replies` |
 | DLT | `{원래 토픽}-dlt` (자동) | `erp.item.events-dlt` |
 | `eventType` | 대문자 스네이크 케이스, 두 단어 이상 `{대상}_{동작}`, 100자 이하 | `ITEM_UPDATED`, `PURCHASE_ORDER_RECEIVED` |
 | `aggregateType` | 대문자 스네이크 케이스, 한 단어 이상, 100자 이하 | `ITEM`, `PURCHASE_ORDER` |
