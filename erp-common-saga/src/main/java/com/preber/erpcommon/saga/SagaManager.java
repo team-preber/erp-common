@@ -22,7 +22,7 @@ import tools.jackson.databind.json.JsonMapper;
 @RequiredArgsConstructor
 public class SagaManager {
 
-    private final SagaInstanceRepository repository;
+    private final SagaInstanceRepository sagaInstanceRepository;
     private final JsonMapper jsonMapper;
     private final Clock clock;
 
@@ -31,19 +31,19 @@ public class SagaManager {
         UUID sagaId = UUID.randomUUID();
         Instant now = clock.instant();
         String context = start.context() == null ? null : jsonMapper.writeValueAsString(start.context());
-        int inserted = repository.insertIfNoneActive(sagaId, start.sagaType(), start.aggregateType(),
+        int inserted = sagaInstanceRepository.insertIfNoneActive(sagaId, start.sagaType(), start.aggregateType(),
                 start.aggregateId(), start.firstStep(), context, deadline(now, start.timeout()), now);
         if (inserted == 0) {
             log.warn("진행 중인 Saga가 있어 시작하지 않습니다. sagaType={}, aggregateType={}, aggregateId={}",
                     start.sagaType(), start.aggregateType(), start.aggregateId());
             throw new SagaException(SagaErrorCode.SAGA_ALREADY_ACTIVE);
         }
-        return repository.findBySagaId(sagaId).orElseThrow();
+        return sagaInstanceRepository.findBySagaId(sagaId).orElseThrow();
     }
 
     // 다른 서비스가 시작한 Saga의 결과도 같은 토픽으로 오므로 없는 Saga는 오류가 아니다.
     public Optional<SagaInstance> find(UUID sagaId) {
-        return repository.findBySagaId(sagaId);
+        return sagaInstanceRepository.findBySagaId(sagaId);
     }
 
     public <T> T readContext(SagaInstance saga, Class<T> type) {
@@ -74,7 +74,7 @@ public class SagaManager {
     private SagaInstance change(SagaInstance saga, BiConsumer<SagaInstance, Instant> change) {
         requireTransaction();
         change.accept(saga, clock.instant());
-        return repository.saveAndFlush(saga);
+        return sagaInstanceRepository.saveAndFlush(saga);
     }
 
     private static Instant deadline(Instant now, Duration timeout) {

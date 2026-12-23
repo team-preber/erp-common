@@ -17,16 +17,16 @@ import org.springframework.transaction.support.TransactionTemplate;
 @Slf4j
 public class SagaDeadlineMonitor {
 
-    private final SagaInstanceRepository repository;
+    private final SagaInstanceRepository sagaInstanceRepository;
     private final TransactionTemplate transaction;
     private final Clock clock;
     private final Map<String, SagaDeadlineHandler> handlers;
     private final SagaProperties.Deadline properties;
 
     // 같은 유형의 핸들러가 두 개면 toMap이 IllegalStateException을 던져 기동이 실패한다.
-    public SagaDeadlineMonitor(SagaInstanceRepository repository, TransactionTemplate transaction, Clock clock,
-                               List<SagaDeadlineHandler> handlers, SagaProperties properties) {
-        this.repository = repository;
+    public SagaDeadlineMonitor(SagaInstanceRepository sagaInstanceRepository, TransactionTemplate transaction,
+                               Clock clock, List<SagaDeadlineHandler> handlers, SagaProperties properties) {
+        this.sagaInstanceRepository = sagaInstanceRepository;
         this.transaction = transaction;
         this.clock = clock;
         this.handlers = handlers.stream()
@@ -67,7 +67,7 @@ public class SagaDeadlineMonitor {
     private Optional<SagaInstance> claimNext(Instant overdueAt) {
         return transaction.execute(status -> {
             Optional<SagaInstance> next =
-                    repository.findOverdue(overdueAt, handlers.keySet(), 1).stream().findFirst();
+                    sagaInstanceRepository.findOverdue(overdueAt, handlers.keySet(), 1).stream().findFirst();
             next.ifPresent(saga -> saga.postponeDeadline(clock.instant().plus(properties.recheckInterval())));
             return next;
         });
