@@ -3,12 +3,14 @@ package com.preber.erpcommon.kafka;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.awaitility.Awaitility.await;
 
+import com.preber.erpcommon.kafka.event.EventEnvelope;
 import com.preber.erpcommon.kafka.producer.ErpKafkaPublisher;
 import com.preber.erpcommon.kafka.support.KafkaTestApplication;
 import com.preber.erpcommon.kafka.support.KafkaTestApplication.ItemEvent;
 import com.preber.erpcommon.kafka.support.KafkaTestApplication.OrderEvent;
 import com.preber.erpcommon.kafka.support.KafkaTestApplication.TestListeners;
 import com.preber.erpcommon.testsupport.container.EnableKafkaTestContainer;
+import java.nio.charset.StandardCharsets;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.List;
@@ -86,6 +88,19 @@ class ErpKafkaIntegrationTest {
     }
 
     @Test
+    @DisplayName("DLT의 파티션이 원본보다 적어도 실패한 메시지를 보내고 다음 메시지를 처리한다")
+    void sendsToDeadLetterTopicWithFewerPartitions() throws Exception {
+        byte[] payload = jsonMapper.writeValueAsBytes(EVENT);
+        kafkaTemplate.send(KafkaTestApplication.FEWER_DLT_TOPIC, 2, "1", payload).get(10, TimeUnit.SECONDS);
+        SendResult<String, byte[]> next = kafkaTemplate
+                .send(KafkaTestApplication.FEWER_DLT_TOPIC, 2, "2", payload).get(10, TimeUnit.SECONDS);
+
+        assertThat(pollOne(KafkaTestApplication.FEWER_DLT_TOPIC + "-dlt", 0).key()).isEqualTo("1");
+        assertCommitted("erp-test-fewer-dlt", new TopicPartition(KafkaTestApplication.FEWER_DLT_TOPIC, 2),
+                next.getRecordMetadata().offset() + 1);
+    }
+
+    @Test
     @DisplayName("JSON 변환 실패 시 리스너를 실행하지 않고 원본 바이트를 DLT로 보낸다")
     void preservesRawBytesOnConversionFailure() throws Exception {
         byte[] malformed = {(byte) 0xff, 0, 1};
@@ -97,6 +112,47 @@ class ErpKafkaIntegrationTest {
         assertThat(deadLetter.value()).isEqualTo(malformed);
         assertThat(deadLetter.headers().lastHeader(KafkaHeaders.DLT_EXCEPTION_MESSAGE)).isNotNull();
         assertThat(listeners.malformedAttempts).isEmpty();
+    }
+
+    @Test
+    @DisplayName("리스너는 Envelope의 payload를 선언한 타입으로 받고 헤더도 읽는다")
+    void deliversTypedPayloadToListener() throws Exception {
+        EventEnvelope<ItemEvent> envelope = EventEnvelope.event(
+                "ItemUpdated", 1, "Item", 1L, 1L, EVENT, Instant.parse("2026-12-22T02:00:00Z"));
+
+        publisher.publish(KafkaTestApplication.ENVELOPE_TOPIC, envelope).get(10, TimeUnit.SECONDS);
+
+        EventEnvelope<ItemEvent> received = listeners.envelopes.poll(30, TimeUnit.SECONDS);
+        assertThat(received).isEqualTo(envelope);
+        assertThat(received.payload()).isInstanceOf(ItemEvent.class);
+        assertThat(listeners.envelopeEventTypes.poll(5, TimeUnit.SECONDS)).isEqualTo("ItemUpdated");
+    }
+
+    @Test
+    @DisplayName("같은 aggregateId의 이벤트는 같은 파티션에 기록된다")
+    void samePartitionForSameAggregate() throws Exception {
+        Instant now = Instant.parse("2026-12-22T02:00:00Z");
+        SendResult<String, byte[]> first = publisher.publish(KafkaTestApplication.PARTITION_TOPIC,
+                EventEnvelope.event("ItemUpdated", 1, "Item", 7L, 1L, EVENT, now)).get(10, TimeUnit.SECONDS);
+        SendResult<String, byte[]> second = publisher.publish(KafkaTestApplication.PARTITION_TOPIC,
+                EventEnvelope.event("ItemUpdated", 1, "Item", 7L, 2L, EVENT, now)).get(10, TimeUnit.SECONDS);
+
+        assertThat(first.getProducerRecord().key()).isEqualTo("Item:7");
+        assertThat(second.getRecordMetadata().partition()).isEqualTo(first.getRecordMetadata().partition());
+    }
+
+    @Test
+    @DisplayName("필수 필드가 없는 Envelope JSON은 리스너를 실행하지 않고 DLT로 원본 바이트를 보낸다")
+    void sendsEnvelopeWithoutRequiredFieldsToDeadLetterTopic() throws Exception {
+        byte[] invalid = "{\"payload\":{\"itemId\":1}}".getBytes(StandardCharsets.UTF_8);
+        kafkaTemplate.send(KafkaTestApplication.INVALID_ENVELOPE_TOPIC, "1", invalid).get(10, TimeUnit.SECONDS);
+
+        ConsumerRecord<String, byte[]> deadLetter = pollOne(KafkaTestApplication.INVALID_ENVELOPE_TOPIC + "-dlt", 0);
+
+        assertThat(deadLetter.key()).isEqualTo("1");
+        assertThat(deadLetter.value()).isEqualTo(invalid);
+        assertThat(deadLetter.headers().lastHeader(KafkaHeaders.DLT_EXCEPTION_MESSAGE)).isNotNull();
+        assertThat(listeners.invalidEnvelopeAttempts).isEmpty();
     }
 
     private void assertCommitted(String group, TopicPartition partition, long offset) {

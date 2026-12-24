@@ -4,4 +4,4 @@ plugins {
 
 rootProject.name = "erp-common"
 
-include(":erp-common-web", ":erp-common-security", ":erp-common-test-support", ":erp-common-querydsl", ":erp-common-redis", ":erp-common-kafka")
+include(":erp-common-web", ":erp-common-security", ":erp-common-test-support", ":erp-common-querydsl", ":erp-common-redis", ":erp-common-kafka", ":erp-common-outbox", ":erp-common-inbox", ":erp-common-saga")

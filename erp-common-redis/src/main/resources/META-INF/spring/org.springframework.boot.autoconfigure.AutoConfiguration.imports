@@ -1,4 +1,5 @@
 com.preber.erpcommon.redis.autoconfigure.ErpRedisConnectionAutoConfiguration
 com.preber.erpcommon.redis.autoconfigure.ErpCacheAutoConfiguration
 com.preber.erpcommon.redis.autoconfigure.ErpLockAutoConfiguration
+com.preber.erpcommon.redis.autoconfigure.ErpLockMetricsAutoConfiguration
 com.preber.erpcommon.redis.autoconfigure.ErpLockWebAutoConfiguration

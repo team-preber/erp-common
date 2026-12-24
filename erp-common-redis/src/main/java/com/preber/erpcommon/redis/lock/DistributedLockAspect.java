@@ -29,8 +29,8 @@ public class DistributedLockAspect {
     private final ParameterNameDiscoverer parameterNameDiscoverer = new DefaultParameterNameDiscoverer();
     private final DistributedLockExecutor distributedLockExecutor;
 
-    public DistributedLockAspect(RedissonClient redissonClient) {
-        this.distributedLockExecutor = new DistributedLockExecutor(redissonClient);
+    public DistributedLockAspect(RedissonClient redissonClient, LockMetrics metrics) {
+        this.distributedLockExecutor = new DistributedLockExecutor(redissonClient, metrics);
     }
 
     @Around("@annotation(distributedLock)")
@@ -43,8 +43,12 @@ public class DistributedLockAspect {
             throw new IllegalStateException("@DistributedLock 메서드는 트랜잭션 안에서 호출할 수 없습니다: " + method);
         }
         Duration waitTime = Duration.of(distributedLock.waitTime(), distributedLock.timeUnit().toChronoUnit());
-        return distributedLockExecutor.execute(resolveKey(joinPoint, method, distributedLock.key()), waitTime,
-                () -> proceed(joinPoint));
+        return distributedLockExecutor.execute(metricNameOf(method), resolveKey(joinPoint, method, distributedLock.key()),
+                waitTime, () -> proceed(joinPoint));
+    }
+
+    private String metricNameOf(Method method) {
+        return method.getDeclaringClass().getSimpleName() + "." + method.getName();
     }
 
     private String resolveKey(ProceedingJoinPoint joinPoint, Method method, String expression) {

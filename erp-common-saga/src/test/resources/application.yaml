@@ -1,0 +1,24 @@
+spring:
+  application:
+    name: erp-common-saga-test
+  jpa:
+    open-in-view: false
+    hibernate:
+      ddl-auto: validate
+  sql:
+    init:
+      mode: always
+      # 흐름 테스트용으로 outbox와 inbox도 클래스패스에 있어 테이블이 모두 필요하다.
+      schema-locations: >-
+        classpath:erp-schema/saga.sql,classpath:erp-schema/outbox.sql,classpath:erp-schema/inbox.sql,classpath:flow-schema.sql
+
+erp:
+  outbox:
+    relay:
+      enabled: false
+  inbox:
+    cleanup:
+      enabled: false
+  saga:
+    deadline:
+      enabled: false
