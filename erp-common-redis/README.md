@@ -63,6 +63,20 @@ public StockResponse adjust(Long warehouseId, Long itemId, StockAdjustRequest re
 - erp-common-web을 쓰는 서비스에서는 LockExceptionHandler가 두 예외를 409 `LOCK_CONFLICT`와 503 `LOCK_UNAVAILABLE`로 응답하고, 요청 정보와 락 키를 로그에 남긴다. 재시도나 전용 오류 코드가 필요한 곳에서만 LockTimeoutException, LockAcquisitionException 순서로 직접 잡는다. Kafka 컨슈머나 스케줄러에는 적용되지 않는다.
 - 재고 등의 DB 정합성 보장은 기존 DB 락 및 제약조건을 유지한다.
 
+### 지표
+
+Actuator를 쓰는 서비스는 설정 없이 락 지표를 `/actuator/prometheus`로 내보낸다. 지표 기능이 없어도 락은 그대로 동작한다.
+
+| 지표 | 내용 |
+| --- | --- |
+| `erp.lock.wait` | 락을 기다린 시간. `outcome`은 `acquired`, `timeout`(409), `error`(503) |
+| `erp.lock.hold` | 락을 잡고 있던 시간. 락을 푼 뒤에 기록된다. |
+| `erp.lock.active` | 지금 잡고 있는 락의 수와 경과 시간. 끝나지 않는 작업은 락이 계속 연장되므로 여기에서만 보인다. |
+
+- `method`는 락을 건 메서드(예: `WarehouseService.deactivateHqWarehouse`)다. 리소스 ID가 들어가는 락 키는 태그로 쓰지 않고, 실패한 키는 로그에서 확인한다.
+- 메서드를 한 번이라도 호출해야 지표가 생긴다.
+- 트랜잭션 안에서 호출해 거절된 요청은 락을 시도하지 않으므로 기록하지 않는다.
+
 ## 일반 Redis 및 인증
 
 Boot가 자동 구성하는 StringRedisTemplate을 사용한다. 인증의 기존 Refresh Token 저장 및 Rotation 로직은 이 모듈에서 변경하지 않는다.

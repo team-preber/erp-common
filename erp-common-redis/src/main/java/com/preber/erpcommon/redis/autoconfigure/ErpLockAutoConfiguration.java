@@ -1,6 +1,7 @@
 package com.preber.erpcommon.redis.autoconfigure;
 
 import com.preber.erpcommon.redis.lock.DistributedLockAspect;
+import com.preber.erpcommon.redis.lock.LockMetrics;
 import java.security.NoSuchAlgorithmException;
 import java.time.Duration;
 import java.util.Objects;
@@ -8,6 +9,7 @@ import javax.net.ssl.SSLContext;
 import org.redisson.Redisson;
 import org.redisson.api.RedissonClient;
 import org.redisson.config.Config;
+import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.boot.autoconfigure.AutoConfiguration;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnMissingBean;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
@@ -30,8 +32,8 @@ public class ErpLockAutoConfiguration {
 
     @Bean
     @ConditionalOnMissingBean
-    DistributedLockAspect distributedLockAspect(RedissonClient redissonClient) {
-        return new DistributedLockAspect(redissonClient);
+    DistributedLockAspect distributedLockAspect(RedissonClient redissonClient, ObjectProvider<LockMetrics> metrics) {
+        return new DistributedLockAspect(redissonClient, metrics.getIfAvailable(() -> LockMetrics.NOOP));
     }
 
     Config createConfig(DataRedisProperties properties, DataRedisConnectionDetails connectionDetails) {
