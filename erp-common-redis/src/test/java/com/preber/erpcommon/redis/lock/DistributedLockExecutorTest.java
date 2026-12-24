@@ -16,10 +16,11 @@ import static org.mockito.Mockito.*;
 class DistributedLockExecutorTest {
 
     private static final String KEY = "erp-inventory:lock:stock:1:2";
+    private static final String METHOD = "StockService.adjust";
     private static final Duration WAIT = Duration.ofSeconds(3);
     private final RedissonClient client = mock(RedissonClient.class);
     private final RLock lock = mock(RLock.class);
-    private final DistributedLockExecutor executor = new DistributedLockExecutor(client);
+    private final DistributedLockExecutor executor = new DistributedLockExecutor(client, LockMetrics.NOOP);
 
     @BeforeEach
     void setUp() {
@@ -30,7 +31,7 @@ class DistributedLockExecutorTest {
     @DisplayName("Watchdog 락을 획득하고 작업 완료 후 해제한다")
     void releasesAfterSuccess() throws InterruptedException {
         when(lock.tryLock(3000, TimeUnit.MILLISECONDS)).thenReturn(true);
-        assertThat(executor.execute(KEY, WAIT, () -> {
+        assertThat(executor.execute(METHOD, KEY, WAIT, () -> {
             verify(lock, never()).unlock();
             return "ok";
         })).isEqualTo("ok");
@@ -42,7 +43,7 @@ class DistributedLockExecutorTest {
     void doesNotRunWithoutLock() throws InterruptedException {
         when(lock.tryLock(3000, TimeUnit.MILLISECONDS)).thenReturn(false);
         Supplier<?> action = mock(Supplier.class);
-        assertThatThrownBy(() -> executor.execute(KEY, WAIT, action))
+        assertThatThrownBy(() -> executor.execute(METHOD, KEY, WAIT, action))
                 .isExactlyInstanceOf(LockTimeoutException.class);
         verifyNoInteractions(action);
         verify(lock, never()).unlock();
@@ -54,7 +55,7 @@ class DistributedLockExecutorTest {
         when(lock.tryLock(3000, TimeUnit.MILLISECONDS)).thenThrow(new InterruptedException());
         Supplier<?> action = mock(Supplier.class);
         try {
-            assertThatThrownBy(() -> executor.execute(KEY, WAIT, action))
+            assertThatThrownBy(() -> executor.execute(METHOD, KEY, WAIT, action))
                     .isExactlyInstanceOf(LockAcquisitionException.class);
             assertThat(Thread.currentThread().isInterrupted()).isTrue();
             verifyNoInteractions(action);
@@ -70,7 +71,7 @@ class DistributedLockExecutorTest {
         IllegalStateException failure = new IllegalStateException("업무 실패");
         doThrow(new IllegalStateException("락 해제 실패")).when(lock).unlock();
 
-        assertThatThrownBy(() -> executor.execute(KEY, WAIT, () -> { throw failure; })).isSameAs(failure);
+        assertThatThrownBy(() -> executor.execute(METHOD, KEY, WAIT, () -> { throw failure; })).isSameAs(failure);
         verify(lock).unlock();
     }
 
@@ -80,7 +81,7 @@ class DistributedLockExecutorTest {
         when(lock.tryLock(3000, TimeUnit.MILLISECONDS)).thenReturn(true);
         doThrow(new IllegalStateException("락 해제 실패")).when(lock).unlock();
 
-        assertThat(executor.execute(KEY, WAIT, () -> "ok")).isEqualTo("ok");
+        assertThat(executor.execute(METHOD, KEY, WAIT, () -> "ok")).isEqualTo("ok");
     }
 
     @Test
@@ -88,7 +89,7 @@ class DistributedLockExecutorTest {
     void doesNotRunOnConnectionFailure() throws InterruptedException {
         when(lock.tryLock(3000, TimeUnit.MILLISECONDS)).thenThrow(new IllegalStateException("Redis 연결 실패"));
         Supplier<?> action = mock(Supplier.class);
-        assertThatThrownBy(() -> executor.execute(KEY, WAIT, action))
+        assertThatThrownBy(() -> executor.execute(METHOD, KEY, WAIT, action))
                 .isExactlyInstanceOf(LockAcquisitionException.class);
         verifyNoInteractions(action);
     }
