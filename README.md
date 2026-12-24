@@ -19,14 +19,15 @@ dependencies {
 | 항목 | 기본값 | 이유 |
 | --- | --- | --- |
 | 키, 값 직렬화 | 키 `String`, 값 `byte[]` | 값은 JSON 바이트로 보내고 리스너 파라미터 타입으로 변환한다. 타입 헤더(`__TypeId__`)를 쓰지 않아 서비스끼리 클래스 이름에 묶이지 않는다 |
-| Producer | `acks=all`, `enable.idempotence=true` | 브로커 재전송으로 같은 메시지가 두 번 기록되지 않게 한다 |
+| Producer | `acks=all`, `enable.idempotence=true`, `max.block.ms=10000` | 브로커 재전송으로 같은 메시지가 두 번 기록되지 않게 한다. 브로커에 연결할 수 없으면 `send` 호출은 최대 10초만 막히고, 전송 결과는 늦어도 25초 안에 정해진다 |
 | Consumer | 자동 커밋 끔, `auto-offset-reset=earliest` | 리스너가 정상 처리한 뒤에만 오프셋을 커밋한다 |
 | Listener | `ack-mode=record` | 레코드 하나를 처리할 때마다 커밋한다 |
-| 재시도 | 1초 간격 3번 (`erp.kafka.retry.interval-ms`, `erp.kafka.retry.max-retries`) | 3번 재시도해도 실패하면 `{토픽}-dlt`로 원본 바이트를 보낸다 |
+| 재시도 | 1초부터 두 배씩, 최대 10초 간격으로 5번 (`erp.kafka.retry.interval-ms`, `max-interval-ms`, `max-retries`) | 약 25초 동안 재시도해도 실패하면 `{토픽}-dlt`로 원본 바이트를 보낸다. JSON 변환 실패는 재시도하지 않고 바로 보낸다. 간격은 20% 안에서 흔든다. 업무에 맞지 않으면 서비스의 `application.yaml`에서 바꾼다 |
 
 - JSON 변환에 실패한 메시지는 리스너를 실행하지 않고 DLT로 보낸다.
 - 공통 설정을 끄려면 `erp.kafka.enabled=false`를 쓴다. Spring Boot 기본 Kafka 빈은 그대로 남는다.
-- Kafka 트랜잭션(`spring.kafka.producer.transaction-id-prefix`)을 쓰면 공통 재시도와 DLT 처리를 넣지 않는다. 실패 처리는 그 서비스가 정한다.
+- Kafka 트랜잭션(`spring.kafka.producer.transaction-id-prefix`)을 쓰면 공통 재시도와 DLT 처리를 넣지 않는다. 실패 처리는 그 서비스가 정한다. `erp-common-outbox`의 발행은 Kafka 트랜잭션을 지원하지 않아 함께 켜면 기동에 실패한다.
+- DLT 토픽의 파티션이 원본보다 적으면 Kafka가 파티션을 고른다. 같은 파티션 번호를 유지하려면 원본 이상으로 만든다.
 
 ### 메시지 형식: EventEnvelope
 
@@ -42,8 +43,6 @@ dependencies {
   "aggregateId": 1001,
   "aggregateVersion": 3,
   "occurredAt": "2026-12-22T11:00:00+09:00",
-  "correlationId": null,
-  "causationId": null,
   "payload": {
     "itemId": 1001,
     "itemName": "엔진 오일 필터",
@@ -67,6 +66,7 @@ dependencies {
 | `payload` | O | 업무 데이터. 타입은 보내는 서비스가 정한다 |
 
 - 필수 값이 없거나 이름 규칙에 맞지 않으면 `EventEnvelope`를 만들 때 `IllegalArgumentException`이 난다.
+- 값이 없는 선택 필드(`aggregateVersion`, `correlationId`, `causationId`)는 JSON에 쓰지 않는다. 소비자는 null로 읽는다.
 - 소비자는 모르는 필드를 무시한다. 필드를 더하는 변경은 `eventVersion`을 올리지 않아도 된다.
 
 ### 발행
@@ -84,7 +84,7 @@ public void publishItemUpdated(Item item) {
 
 - Kafka 키는 `{aggregateType}:{aggregateId}`(예: `PurchaseOrder:15`)다. PO와 SO처럼 종류가 다른 대상은 ID가 같아도 키가 겹치지 않는다. 같은 대상의 메시지는 같은 파티션에 들어가 그 안에서 순서가 유지된다.
 - 헤더 `erp-event-id`, `erp-event-type`에 `eventId`와 `eventType`을 함께 넣는다. 본문을 읽지 않고 거르거나 로그를 남길 때 쓴다.
-- `publish`는 브로커 응답을 기다리는 `CompletableFuture`를 돌려준다. 발행 성공을 기록해야 하면(Outbox) 결과를 확인한 뒤 기록한다.
+- `publish`는 브로커 응답을 기다리는 `CompletableFuture`를 돌려준다. DB 변경과 함께 보내는 메시지는 직접 발행하지 말고 아래 `erp-common-outbox`로 저장한다.
 - 명령은 `EventEnvelope.command(...)`로 만들고 `correlationId`에 Saga ID를 넣는다. 명령 토픽은 명령을 받는 서비스의 토픽이다.
 
 ```java
@@ -182,8 +182,59 @@ Kafka는 같은 메시지를 두 번 이상 전달할 수 있다. 발행 쪽 재
 - 버전을 비교해 버리는 방식은 증감 이벤트에 쓰면 안 된다. 순서가 바뀐 증감은 버리면 수량이 틀어진다.
 - 리스너는 DB 커밋이 끝난 뒤 반환해야 한다. 오프셋은 리스너가 정상 반환한 뒤 커밋된다(`ack-mode=record`).
 
-### 후속 작업
+## erp-common-outbox
 
-- Outbox: 업무 변경과 발행할 메시지를 한 트랜잭션에 저장하고 Polling Publisher가 발행 (`erp-common-outbox`)
-- Inbox: 받은 `eventId` 기록과 중복 건너뛰기 (`erp-common-inbox`)
-- Saga: PO 입고, SO 출고처럼 여러 서비스에 걸친 흐름은 업무를 가진 서비스(Procurement, Sales) 안에서 조정 (PO 입고 먼저 구현 후 공통화 검토)
+업무 변경과 발행할 메시지를 한 DB 트랜잭션에 저장하고, 커밋된 메시지를 나중에 Kafka로 발행한다. Kafka가 멈춰 있어도 업무는 처리되고 메시지는 남는다.
+
+```kotlin
+implementation("com.preber:erp-common-outbox:$erpCommonVersion")
+```
+
+**도입할 때 할 일**
+
+1. 모듈의 `erp-schema/outbox.sql`을 서비스의 다음 Flyway 버전(`V{번호}__create_outbox_events.sql`)으로 복사한다. 테이블이 없거나 컬럼이 다르면 `ddl-auto: validate`에서 기동이 실패한다.
+2. 엔티티와 리포지토리는 자동으로 등록된다. 서비스에 `@EntityScan`이나 `@EnableJpaRepositories`를 직접 쓰면 이 등록이 무시되므로 `com.preber.erpcommon`을 함께 적는다.
+3. Kafka가 없는 테스트에서는 `erp.outbox.relay.enabled=false`로 발행을 끈다. `erp.kafka.enabled=false`만 쓰면 기동에 실패한다.
+4. 종료할 때 하던 배치를 끝내도록 최대 45초를 기다린다. 컨테이너의 종료 대기 시간을 그보다 길게 둔다.
+
+```java
+@Transactional
+public void updateItem(Long itemId, ItemUpdateRequest request) {
+    Item item = itemRepository.findById(itemId).orElseThrow();
+    item.update(request);
+    itemRepository.saveAndFlush(item);   // flush해야 증가한 version을 읽을 수 있다
+    outbox.write("erp.item.events", EventEnvelope.event(
+            "ItemUpdated", 1, "Item", item.getId(), item.getVersion(),
+            ItemUpdatedPayload.from(item), clock.instant()));
+}
+```
+
+- `OutboxEventWriter.write`는 트랜잭션 밖에서 호출하면 `IllegalStateException`이 난다.
+- JPA `@Version`을 `aggregateVersion`으로 쓰면 `saveAndFlush` 뒤에 읽는다. flush 전에는 증가하기 전 값이다.
+
+| 설정 (`erp.outbox.*`) | 기본값 | 설명 |
+| --- | --- | --- |
+| `relay.enabled` | `true` | 이 인스턴스에서 발행할지 여부. 꺼도 저장은 된다 |
+| `poll-interval` | `1s` | 대기 메시지 조회 주기 |
+| `batch-size` | `100` | 한 번에 선점하는 건수 |
+| `max-attempts` | `10` | 최대 발행 시도 횟수 |
+| `initial-backoff`, `max-backoff` | `5s`, `5m` | 재시도 간격. 실패할 때마다 두 배로 늘고 20% 안에서 흔든다 |
+| `send-timeout` | `30s` | 한 배치를 모두 보낸 뒤 브로커 응답을 기다리는 시간. 프로듀서의 `delivery.timeout.ms`(기본값 25초)보다 길어야 한다 |
+| `lease` | `60s` | 선점 유지 시간. `send-timeout`보다 15초 넘게 길어야 한다 |
+| `retention` | `7d` | 발행 완료 메시지 보관 기간 |
+
+**알아야 할 동작**
+
+- 같은 메시지가 두 번 발행될 수 있다. 브로커 응답 뒤 기록 전에 멈추면 같은 `eventId`로 다시 보낸다. 소비자는 Inbox나 버전 비교로 걸러야 한다.
+- 발행 순서를 보장하지 않는다. 한 건이 재시도로 밀리면 같은 대상의 뒤 메시지가 먼저 나갈 수 있다. 전체 상태를 담은 이벤트는 `aggregateVersion`으로 막고, 순서가 중요한 증감 이벤트에는 이 모듈만으로 부족하다.
+- 10번 모두 실패하면(약 20분) `FAILED`로 남고 자동으로 다시 나가지 않는다. 원인을 해결한 뒤 `OutboxOperations.requeueFailed(eventId)`나 `requeueAllFailed(topic)`으로 다시 발행한다.
+
+| 메트릭 | 의미 |
+| --- | --- |
+| `erp.outbox.pending` | 발행 대기 건수 |
+| `erp.outbox.oldest.pending.age` | 가장 오래된 대기 메시지의 경과 시간(초) |
+| `erp.outbox.failed` | 발행을 포기한 건수. 0보다 크면 알림을 보내고 확인한다 |
+| `erp.outbox.publish` (`result=published, retry, failed`) | 발행 결과 횟수 |
+| `erp.outbox.lease.expired` | 선점이 만료되어 복구한 횟수 |
+
+메트릭은 서비스에 Micrometer `MeterRegistry`가 있을 때만 등록되고, 건수는 15초마다 갱신된다. 같은 DB를 보는 인스턴스마다 같은 건수를 보고하므로 합계가 아니라 최댓값으로 본다.

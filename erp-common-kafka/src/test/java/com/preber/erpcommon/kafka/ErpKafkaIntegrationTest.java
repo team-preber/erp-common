@@ -88,6 +88,19 @@ class ErpKafkaIntegrationTest {
     }
 
     @Test
+    @DisplayName("DLT의 파티션이 원본보다 적어도 실패한 메시지를 보내고 다음 메시지를 처리한다")
+    void sendsToDeadLetterTopicWithFewerPartitions() throws Exception {
+        byte[] payload = jsonMapper.writeValueAsBytes(EVENT);
+        kafkaTemplate.send(KafkaTestApplication.FEWER_DLT_TOPIC, 2, "1", payload).get(10, TimeUnit.SECONDS);
+        SendResult<String, byte[]> next = kafkaTemplate
+                .send(KafkaTestApplication.FEWER_DLT_TOPIC, 2, "2", payload).get(10, TimeUnit.SECONDS);
+
+        assertThat(pollOne(KafkaTestApplication.FEWER_DLT_TOPIC + "-dlt", 0).key()).isEqualTo("1");
+        assertCommitted("erp-test-fewer-dlt", new TopicPartition(KafkaTestApplication.FEWER_DLT_TOPIC, 2),
+                next.getRecordMetadata().offset() + 1);
+    }
+
+    @Test
     @DisplayName("JSON 변환 실패 시 리스너를 실행하지 않고 원본 바이트를 DLT로 보낸다")
     void preservesRawBytesOnConversionFailure() throws Exception {
         byte[] malformed = {(byte) 0xff, 0, 1};

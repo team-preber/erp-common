@@ -116,9 +116,10 @@ class ErpKafkaAutoConfigurationTest {
     }
 
     @ParameterizedTest(name = "{0}")
-    @ValueSource(strings = {"erp.kafka.retry.interval-ms=-1", "erp.kafka.retry.max-retries=-1"})
-    @DisplayName("음수 재시도 설정으로는 시작할 수 없다")
-    void rejectsNegativeRetrySettings(String property) {
+    @ValueSource(strings = {"erp.kafka.retry.interval-ms=-1", "erp.kafka.retry.max-retries=-1",
+            "erp.kafka.retry.max-interval-ms=999"})
+    @DisplayName("음수이거나 최대 간격이 첫 간격보다 짧은 재시도 설정으로는 시작할 수 없다")
+    void rejectsInvalidRetrySettings(String property) {
         runner.withPropertyValues(property).run(context -> assertThat(context).hasFailed());
     }
 

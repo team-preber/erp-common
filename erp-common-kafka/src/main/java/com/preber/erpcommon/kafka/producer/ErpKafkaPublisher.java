@@ -19,6 +19,11 @@ public class ErpKafkaPublisher {
         this.jsonMapper = jsonMapper;
     }
 
+    // Kafka 트랜잭션을 켜서 트랜잭션 밖에서는 발행할 수 없으면 true를 돌려준다.
+    public boolean requiresTransaction() {
+        return kafkaTemplate.isTransactional() && !kafkaTemplate.isAllowNonTransactional();
+    }
+
     public CompletableFuture<SendResult<String, byte[]>> publish(String topic, String key, Object event) {
         // 이벤트를 JSON 바이트로 변환하고, 브로커 발행 결과를 호출자에게 반환한다.
         byte[] payload = jsonMapper.writeValueAsBytes(event);

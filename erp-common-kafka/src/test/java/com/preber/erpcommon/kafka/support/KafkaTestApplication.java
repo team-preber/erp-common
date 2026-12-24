@@ -20,6 +20,7 @@ public class KafkaTestApplication {
     public static final String ITEM_TOPIC = "erp-test.item";
     public static final String ORDER_TOPIC = "erp-test.order";
     public static final String FAILING_TOPIC = "erp-test.failing";
+    public static final String FEWER_DLT_TOPIC = "erp-test.fewer-dlt";
     public static final String MALFORMED_TOPIC = "erp-test.malformed";
     public static final String ENVELOPE_TOPIC = "erp-test.envelope";
     public static final String INVALID_ENVELOPE_TOPIC = "erp-test.envelope-invalid";
@@ -77,6 +78,16 @@ public class KafkaTestApplication {
     }
 
     @Bean
+    public NewTopic fewerDltTopic() {
+        return new NewTopic(FEWER_DLT_TOPIC, 3, (short) 1);
+    }
+
+    @Bean
+    public NewTopic fewerDltDeadLetterTopic() {
+        return new NewTopic(FEWER_DLT_TOPIC + "-dlt", 1, (short) 1);
+    }
+
+    @Bean
     TestListeners testListeners() {
         return new TestListeners();
     }
@@ -110,6 +121,11 @@ public class KafkaTestApplication {
         @KafkaListener(topics = FAILING_TOPIC, groupId = "erp-test-failing")
         void onFailing(ItemEvent event) {
             failedAttempts.add(event);
+            throw new IllegalStateException("처리 실패");
+        }
+
+        @KafkaListener(topics = FEWER_DLT_TOPIC, groupId = "erp-test-fewer-dlt")
+        void onFewerDlt(ItemEvent event) {
             throw new IllegalStateException("처리 실패");
         }
 
