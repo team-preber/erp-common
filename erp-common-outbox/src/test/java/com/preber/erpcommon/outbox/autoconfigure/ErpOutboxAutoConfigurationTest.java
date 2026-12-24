@@ -123,8 +123,8 @@ class ErpOutboxAutoConfigurationTest {
                 })
                 .run(context -> {
                     assertThat(context).hasNotFailed();
-                    // 백그라운드 발행과 겹치지 않게 멈춘 뒤 확인한다.
-                    context.getBean("outboxRelayTask", PeriodicTask.class).stop();
+                    // 발행, 정리, 지표 스레드가 같은 mock을 부르면 스터빙이 깨지므로 모두 멈춘 뒤 확인한다.
+                    context.getBeansOfType(PeriodicTask.class).values().forEach(PeriodicTask::stop);
                     when(context.getBean(OutboxEventRepository.class).findExpired(any(), anyInt()))
                             .thenReturn(List.of(mock(OutboxEvent.class)));
 
