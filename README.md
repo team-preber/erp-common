@@ -278,3 +278,48 @@ void onCommand(EventEnvelope<JsonNode> command) {
 | --- | --- | --- |
 | `retention` | `30d` | 처리 기록 보관 기간. Kafka 보관 기간과 DLT 재처리 기간보다 짧게 줄이지 않는다 |
 | `cleanup.enabled` | `true` | 보관 기간이 지난 기록을 지울지 여부 |
+
+## erp-common-saga
+
+여러 서비스에 걸친 업무의 진행 상태를 저장한다. 업무를 가진 서비스(PO 입고는 Procurement, SO 출고는 Sales)만 쓴다. 단계와 보상 판단은 서비스가 한다.
+
+```kotlin
+implementation("com.preber:erp-common-saga:$erpCommonVersion")
+```
+
+모듈의 `erp-schema/saga.sql`을 서비스의 Flyway 파일로 복사한다.
+
+```java
+@Transactional
+public void startReceiving(PurchaseOrder order) {
+    order.startReceiving();
+    SagaInstance saga = sagas.start(new SagaStart("PurchaseOrderReceiving", "PurchaseOrder", order.getId(),
+            "WAITING_INVENTORY_INBOUND", null, Duration.ofMinutes(5)));
+    outbox.write("erp.inventory.commands", EventEnvelope.command("InboundRequested", 1, "PurchaseOrder",
+            order.getId(), InboundRequestedPayload.from(order), clock.instant(), saga.getSagaId(), null));
+}
+
+@KafkaListener(topics = "erp.procurement.replies", groupId = "erp-procurement.receiving")
+void onResult(EventEnvelope<InboundResultPayload> result) {
+    inbox.process("erp-procurement.receiving", result, () -> sagas.find(result.correlationId())
+            .filter(SagaInstance::isActive)   // 끝난 Saga의 늦은 결과는 무시한다
+            .ifPresent(saga -> finish(saga, result)));
+}
+```
+
+- 상태는 `RUNNING → COMPLETED, FAILED, COMPENSATING`, `COMPENSATING → COMPENSATED, FAILED`로만 바뀐다. 끝난 Saga를 바꾸면 `IllegalStateException`이 난다.
+- 같은 대상에 진행 중인 Saga가 있으면 `start`가 `SagaException`(`SAGA_ALREADY_ACTIVE`)을 던지고 API는 409로 응답한다. 끝난 뒤에는 새 Saga ID로 다시 시작할 수 있다.
+- 다른 트랜잭션이 먼저 바꾼 Saga를 바꾸려 하면 `ObjectOptimisticLockingFailureException`이 난다. 리스너에서는 재시도로 해결된다.
+
+**기한이 지난 Saga**
+
+`SagaDeadlineHandler`를 빈으로 등록하면 기한이 지난 Saga를 넘겨받는다. 기한 초과는 실패가 아니라 결과를 아직 모른다는 뜻이다. 재고가 이미 반영됐을 수 있으므로 참여 서비스에 실제 반영 여부를 확인하고, 확인된 결과로만 상태를 바꾼다. 모듈은 Saga 상태를 스스로 바꾸지 않는다.
+
+| 설정 (`erp.saga.deadline.*`) | 기본값 | 설명 |
+| --- | --- | --- |
+| `enabled` | `true` | 기한이 지난 Saga를 확인할지 여부 |
+| `poll-interval` | `30s` | 기한이 지난 Saga를 찾는 주기 |
+| `recheck-interval` | `1m` | 끝나지 않은 Saga를 다시 확인할 때까지의 시간 |
+| `batch-size` | `50` | 한 주기에 확인하는 최대 건수. 한 건씩 선점한다 |
+
+핸들러는 `recheck-interval` 안에 끝나야 한다. 더 오래 걸리면 다른 인스턴스가 같은 Saga를 확인할 수 있다.

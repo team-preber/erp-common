@@ -24,6 +24,11 @@ public class TestResourceController {
         return ErpResponse.created(request);
     }
 
+    @PostMapping("/1/process")
+    ErpResponse<String> process() {
+        return ErpResponse.accepted("처리 중");
+    }
+
     @DeleteMapping("/1")
     ErpResponse<Void> delete() {
         return ErpResponse.noContent();
