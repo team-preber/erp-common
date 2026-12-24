@@ -19,7 +19,7 @@ dependencies {
 | 항목 | 기본값 | 이유 |
 | --- | --- | --- |
 | 키, 값 직렬화 | 키 `String`, 값 `byte[]` | 값은 JSON 바이트로 보내고 리스너 파라미터 타입으로 변환한다. 타입 헤더(`__TypeId__`)를 쓰지 않아 서비스끼리 클래스 이름에 묶이지 않는다 |
-| Producer | `acks=all`, `enable.idempotence=true`, `max.block.ms=10000` | 브로커 재전송으로 같은 메시지가 두 번 기록되지 않게 한다. 브로커에 연결할 수 없으면 10초 뒤 실패한다 |
+| Producer | `acks=all`, `enable.idempotence=true`, `max.block.ms=10000` | 브로커 재전송으로 같은 메시지가 두 번 기록되지 않게 한다. 브로커에 연결할 수 없으면 `send` 호출은 최대 10초만 막히고, 전송 결과는 늦어도 25초 안에 정해진다 |
 | Consumer | 자동 커밋 끔, `auto-offset-reset=earliest` | 리스너가 정상 처리한 뒤에만 오프셋을 커밋한다 |
 | Listener | `ack-mode=record` | 레코드 하나를 처리할 때마다 커밋한다 |
 | 재시도 | 1초부터 두 배씩, 최대 10초 간격으로 5번 (`erp.kafka.retry.interval-ms`, `max-interval-ms`, `max-retries`) | 약 25초 동안 재시도해도 실패하면 `{토픽}-dlt`로 원본 바이트를 보낸다. JSON 변환 실패는 재시도하지 않고 바로 보낸다. 간격은 20% 안에서 흔든다. 업무에 맞지 않으면 서비스의 `application.yaml`에서 바꾼다 |

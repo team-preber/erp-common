@@ -38,16 +38,20 @@ public class OutboxRelay {
 
     // stopping이 true면 하던 배치까지만 끝낸다.
     public void run(BooleanSupplier stopping) {
+        // 가득 찬 배치가 모두 성공하면 밀린 메시지가 더 있을 수 있으므로 다음 주기를 기다리지 않고 이어서 보낸다.
+        int published;
+        do {
+            recoverExpired();
+            published = publishBatch();
+        } while (published == properties.batchSize() && !stopping.getAsBoolean());
+    }
+
+    private void recoverExpired() {
         int recovered = store.recoverExpired(properties.maxAttempts());
         if (recovered > 0) {
             log.warn("선점이 만료된 Outbox 메시지를 복구했습니다. count={}", recovered);
             notifyObservers(observer -> observer.leaseExpired(recovered));
         }
-        // 가득 찬 배치가 모두 성공하면 밀린 메시지가 더 있을 수 있으므로 다음 주기를 기다리지 않고 이어서 보낸다.
-        int published;
-        do {
-            published = publishBatch();
-        } while (published == properties.batchSize() && !stopping.getAsBoolean());
     }
 
     // 발행에 성공한 건수를 돌려준다.

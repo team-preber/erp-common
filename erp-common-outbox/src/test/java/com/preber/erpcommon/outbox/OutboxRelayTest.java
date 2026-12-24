@@ -259,6 +259,23 @@ class OutboxRelayTest {
     }
 
     @Test
+    @DisplayName("밀린 메시지를 이어서 보내는 동안에도 선점이 만료된 메시지를 복구한다")
+    void recoversExpiredBetweenBatches() {
+        EventEnvelope<Object> stuck = data.save("b", 1);
+        store.claim(1, properties.lease());
+        data.save("b", 2);
+        data.save("b", 3);
+        ErpKafkaPublisher publisher = blockingTopicA(0, () -> {
+            data.expireLease(stuck);
+            return CompletableFuture.completedFuture(null);
+        });
+
+        relay(publisher, properties(1, properties.sendTimeout())).run(() -> false);
+
+        assertThat(data.status(stuck)).isEqualTo("PUBLISHED");
+    }
+
+    @Test
     @DisplayName("관찰자가 실패해도 발행 결과를 기록하고 나머지 메시지를 처리한다")
     void observerFailureDoesNotStopRelay() {
         ErpKafkaPublisher publisher = blockingTopicA(0, () -> CompletableFuture.completedFuture(null));

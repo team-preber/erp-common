@@ -184,4 +184,13 @@ class OutboxStoreTest {
             Thread.currentThread().interrupt();
         }
     }
+
+    @Test
+    @DisplayName("발생 시각이 미래여도 대기 시간은 음수가 되지 않는다")
+    void pendingAgeIsNotNegative() {
+        EventEnvelope<Object> future = data.save(TOPIC, 1);
+        data.update(future, "created_at = NOW() + INTERVAL '1 minute'");
+
+        assertThat(store.backlog().oldestPendingAge()).isEqualTo(Duration.ZERO);
+    }
 }

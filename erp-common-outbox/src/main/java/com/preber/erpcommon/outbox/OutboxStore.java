@@ -83,6 +83,8 @@ public class OutboxStore {
     public OutboxBacklog backlog() {
         Duration oldestPendingAge = outboxEventRepository.findOldestPendingCreatedAt()
                 .map(createdAt -> Duration.between(createdAt, clock.instant()))
+                // 발생 시각은 보낸 쪽이 정하므로 미래일 수 있다.
+                .filter(Duration::isPositive)
                 .orElse(Duration.ZERO);
         return new OutboxBacklog(outboxEventRepository.countByStatus(OutboxStatus.PENDING),
                 outboxEventRepository.countByStatus(OutboxStatus.FAILED), oldestPendingAge);
