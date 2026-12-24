@@ -44,10 +44,10 @@ public record EventEnvelope<T>(
 
     public EventEnvelope {
         require(eventId != null, "eventId는 필수입니다.");
-        requireName(eventType, EVENT_TYPE, "eventType");
+        requireName(eventType, EVENT_TYPE, "eventType은 두 단어 이상의");
         require(eventVersion >= 1, "eventVersion은 1 이상이어야 합니다.");
         require(messageType != null, "messageType은 필수입니다.");
-        requireName(aggregateType, AGGREGATE_TYPE, "aggregateType");
+        requireName(aggregateType, AGGREGATE_TYPE, "aggregateType은");
         require(aggregateId != null, "aggregateId는 필수입니다.");
         require(occurredAt != null, "occurredAt은 필수입니다.");
         require(messageType != MessageType.COMMAND || correlationId != null, "명령은 correlationId가 필수입니다.");
@@ -89,9 +89,9 @@ public record EventEnvelope<T>(
         return instant.atZone(BUSINESS_ZONE).toOffsetDateTime();
     }
 
-    private static void requireName(String value, Pattern pattern, String name) {
+    private static void requireName(String value, Pattern pattern, String subject) {
         require(value != null && value.length() <= MAX_NAME_LENGTH && pattern.matcher(value).matches(),
-                name + "는 파스칼 케이스, " + MAX_NAME_LENGTH + "자 이하여야 합니다: " + value);
+                subject + " 파스칼 케이스, " + MAX_NAME_LENGTH + "자 이하여야 합니다: " + value);
     }
 
     private static void require(boolean condition, String message) {

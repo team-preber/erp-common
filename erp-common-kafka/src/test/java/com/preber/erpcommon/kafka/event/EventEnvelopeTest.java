@@ -114,6 +114,15 @@ class EventEnvelopeTest {
                 .isInstanceOf(IllegalArgumentException.class);
     }
 
+    @Test
+    @DisplayName("이름 오류 메시지는 eventType에만 두 단어 이상이어야 한다고 알려 준다")
+    void explainsNameRule() {
+        assertThatThrownBy(() -> EventEnvelope.event("Item", 1, "Item", 1L, null, PAYLOAD, OCCURRED_AT))
+                .hasMessage("eventType은 두 단어 이상의 파스칼 케이스, 100자 이하여야 합니다: Item");
+        assertThatThrownBy(() -> EventEnvelope.event("ItemUpdated", 1, "item", 1L, null, PAYLOAD, OCCURRED_AT))
+                .hasMessage("aggregateType은 파스칼 케이스, 100자 이하여야 합니다: item");
+    }
+
     @ParameterizedTest(name = "{0}")
     @ValueSource(strings = {"item", "ITEM", "purchaseOrder", "Purchase_Order", "purchase-order", "PURCHASE_ORDER"})
     @DisplayName("aggregateType이 파스칼 케이스가 아니면 만들 수 없다")
