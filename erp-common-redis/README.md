@@ -37,9 +37,10 @@ public class ItemCacheConfig {
 
 ### Redis 오류
 
-`@Cacheable`, `@CachePut`, `@CacheEvict`에서 난 Redis 오류는 경고 로그만 남기고 원래 메서드를 실행한다. 캐시가 멈춰도 조회는 DB에서 처리된다.
+`@Cacheable`, `@CachePut`, `@CacheEvict`에서 난 Redis 오류는 원인을 담은 경고 로그 한 줄만 남기고 원래 메서드를 실행한다. 캐시가 멈춰도 조회는 DB에서 처리된다.
 
-- 읽을 때마다 Redis timeout(기본 2초)까지 기다릴 수 있다.
+- 연결이 끊겨 있으면 기다리지 않고 바로 원래 메서드를 실행한다. 연결은 있는데 응답이 늦으면 읽을 때마다 timeout(기본 2초)까지 기다린다.
+- 연결이 끊겼을 때 바로 실패하는 설정은 `StringRedisTemplate` 등 Lettuce를 쓰는 모든 명령에 적용된다. Redisson을 쓰는 분산 락에는 적용되지 않는다.
 - 저장과 삭제는 응답을 기다리지 않아 실패해도 로그가 남지 않는다. 지우지 못한 값은 TTL까지 남으므로 TTL을 짧게 둔다. `@CacheEvict(beforeInvocation = true)`는 응답을 기다리고 실패를 로그로 남긴다.
 - 애너테이션에만 적용된다. `CacheManager`를 직접 쓰면 예외를 직접 처리한다.
 - 다른 정책이 필요한 서비스는 `CachingConfigurer` 빈을 등록한다. 그러면 공통 오류 처리기는 적용되지 않는다.

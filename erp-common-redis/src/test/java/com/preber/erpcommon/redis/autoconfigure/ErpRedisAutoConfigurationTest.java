@@ -3,9 +3,11 @@ package com.preber.erpcommon.redis.autoconfigure;
 import com.preber.erpcommon.redis.cache.ErpCacheConfigurationFactory;
 import com.preber.erpcommon.redis.lock.DistributedLockAspect;
 import com.preber.erpcommon.redis.support.IsolatedEnvironmentInitializer;
+import io.lettuce.core.ClientOptions.DisconnectedBehavior;
 import java.time.Duration;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtendWith;
 import org.redisson.api.RedissonClient;
 import org.springframework.boot.autoconfigure.AutoConfigurations;
 import org.springframework.boot.autoconfigure.EnableAutoConfiguration;
@@ -14,6 +16,8 @@ import org.springframework.boot.cache.autoconfigure.RedisCacheManagerBuilderCust
 import org.springframework.boot.data.redis.autoconfigure.DataRedisAutoConfiguration;
 import org.springframework.boot.data.redis.autoconfigure.DataRedisProperties;
 import org.springframework.boot.test.context.runner.ApplicationContextRunner;
+import org.springframework.boot.test.system.CapturedOutput;
+import org.springframework.boot.test.system.OutputCaptureExtension;
 import org.springframework.cache.annotation.CacheEvict;
 import org.springframework.cache.annotation.Cacheable;
 import org.springframework.cache.annotation.CachingConfigurer;
@@ -33,6 +37,7 @@ import static org.assertj.core.api.Assertions.assertThatCode;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.Mockito.mock;
 
+@ExtendWith(OutputCaptureExtension.class)
 class ErpRedisAutoConfigurationTest {
 
     private final ApplicationContextRunner runner = new ApplicationContextRunner()
@@ -110,6 +115,14 @@ class ErpRedisAutoConfigurationTest {
     }
 
     @Test
+    @DisplayName("Redis 연결이 끊겨 있으면 명령을 쌓아 두지 않고 바로 실패시킨다")
+    void rejectsCommandsWhileDisconnected() {
+        runner.run(context -> assertThat(context.getBean(LettuceConnectionFactory.class).getClientConfiguration()
+                .getClientOptions()).hasValueSatisfying(options ->
+                assertThat(options.getDisconnectedBehavior()).isEqualTo(DisconnectedBehavior.REJECT_COMMANDS)));
+    }
+
+    @Test
     @DisplayName("Redis에 연결할 수 없어도 캐시 애너테이션을 쓴 메서드는 실행되고 결과를 반환한다")
     void runsCachedMethodsWithoutRedis() {
         withoutRedis().run(context -> {
@@ -118,6 +131,18 @@ class ErpRedisAutoConfigurationTest {
             assertThat(service.find("1")).isEqualTo("value-1");
             assertThat(service.find("1")).isEqualTo("value-2");
             assertThatCode(() -> service.evictNow("1")).doesNotThrowAnyException();
+        });
+    }
+
+    @Test
+    @DisplayName("캐시 오류는 스택 없이 원인과 함께 한 줄로 남긴다")
+    void logsCacheErrorInOneLine(CapturedOutput output) {
+        withoutRedis().run(context -> {
+            context.getBean(CachedService.class).find("1");
+
+            assertThat(output.getAll().lines().filter(line -> line.contains("item-detail")))
+                    .singleElement().asString().contains("ConnectException");
+            assertThat(output).doesNotContain("\tat ");
         });
     }
 

@@ -1,6 +1,7 @@
 package com.preber.erpcommon.redis.autoconfigure;
 
 import com.preber.erpcommon.redis.cache.ErpCacheConfigurationFactory;
+import com.preber.erpcommon.redis.cache.RootCauseLoggingCacheErrorHandler;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.autoconfigure.AutoConfiguration;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnMissingBean;
@@ -9,7 +10,6 @@ import org.springframework.boot.cache.autoconfigure.CacheAutoConfiguration;
 import org.springframework.boot.cache.autoconfigure.RedisCacheManagerBuilderCustomizer;
 import org.springframework.cache.annotation.CachingConfigurer;
 import org.springframework.cache.interceptor.CacheErrorHandler;
-import org.springframework.cache.interceptor.LoggingCacheErrorHandler;
 import org.springframework.context.annotation.Bean;
 
 @AutoConfiguration(before = CacheAutoConfiguration.class)
@@ -36,7 +36,7 @@ public class ErpCacheAutoConfiguration {
         return new CachingConfigurer() {
             @Override
             public CacheErrorHandler errorHandler() {
-                return new LoggingCacheErrorHandler(true);
+                return new RootCauseLoggingCacheErrorHandler();
             }
         };
     }
