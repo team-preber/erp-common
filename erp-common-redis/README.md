@@ -33,7 +33,17 @@ public class ItemCacheConfig {
 - Key: `erp-item:cache:item-detail::1` (서비스명은 spring.application.name).
 - 등록된 캐시만 사용하며 캐시별 TTL은 필수다. `spring.cache.cache-names`로 중복 등록하지 않는다.
 - DTO 타입을 지정한 Jackson 3 JSON 직렬화를 사용한다. 제네릭 DTO는 JavaType으로 지정할 수 있다.
-- 트랜잭션 커밋 시 일반 캐시 변경을 반영한다. 캐시와 DB의 원자성이나 장애 fallback은 보장하지 않는다.
+- 트랜잭션 커밋 시 일반 캐시 변경을 반영한다. 캐시와 DB의 원자성은 보장하지 않는다.
+
+### Redis 오류
+
+`@Cacheable`, `@CachePut`, `@CacheEvict`에서 난 Redis 오류는 원인을 담은 경고 로그 한 줄만 남기고 원래 메서드를 실행한다. 캐시가 멈춰도 조회는 DB에서 처리된다.
+
+- 연결이 끊겨 있으면 기다리지 않고 바로 원래 메서드를 실행한다. 연결은 있는데 응답이 늦으면 읽을 때마다 timeout(기본 2초)까지 기다린다.
+- 연결이 끊겼을 때 바로 실패하는 설정은 `StringRedisTemplate` 등 Lettuce를 쓰는 모든 명령에 적용된다. Redisson을 쓰는 분산 락에는 적용되지 않는다.
+- 저장과 삭제는 응답을 기다리지 않아 실패해도 로그가 남지 않는다. 지우지 못한 값은 TTL까지 남으므로 TTL을 짧게 둔다. `@CacheEvict(beforeInvocation = true)`는 응답을 기다리고 실패를 로그로 남긴다.
+- 애너테이션에만 적용된다. `CacheManager`를 직접 쓰면 예외를 직접 처리한다.
+- 다른 정책이 필요한 서비스는 `CachingConfigurer` 빈을 등록한다. 그러면 공통 오류 처리기는 적용되지 않는다.
 
 ## 분산 락
 
