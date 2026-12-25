@@ -14,15 +14,23 @@ import org.springframework.boot.cache.autoconfigure.RedisCacheManagerBuilderCust
 import org.springframework.boot.data.redis.autoconfigure.DataRedisAutoConfiguration;
 import org.springframework.boot.data.redis.autoconfigure.DataRedisProperties;
 import org.springframework.boot.test.context.runner.ApplicationContextRunner;
+import org.springframework.cache.annotation.CacheEvict;
+import org.springframework.cache.annotation.Cacheable;
+import org.springframework.cache.annotation.CachingConfigurer;
 import org.springframework.cache.annotation.EnableCaching;
+import org.springframework.cache.interceptor.CacheErrorHandler;
+import org.springframework.cache.interceptor.SimpleCacheErrorHandler;
 import org.springframework.cache.transaction.TransactionAwareCacheDecorator;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
+import org.springframework.data.redis.RedisConnectionFailureException;
 import org.springframework.data.redis.cache.RedisCacheManager;
 import org.springframework.data.redis.connection.lettuce.LettuceConnectionFactory;
 import org.springframework.data.redis.core.StringRedisTemplate;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatCode;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.Mockito.mock;
 
 class ErpRedisAutoConfigurationTest {
@@ -102,6 +110,40 @@ class ErpRedisAutoConfigurationTest {
     }
 
     @Test
+    @DisplayName("Redis에 연결할 수 없어도 캐시 애너테이션을 쓴 메서드는 실행되고 결과를 반환한다")
+    void runsCachedMethodsWithoutRedis() {
+        withoutRedis().run(context -> {
+            CachedService service = context.getBean(CachedService.class);
+
+            assertThat(service.find("1")).isEqualTo("value-1");
+            assertThat(service.find("1")).isEqualTo("value-2");
+            assertThatCode(() -> service.evictNow("1")).doesNotThrowAnyException();
+        });
+    }
+
+    @Test
+    @DisplayName("서비스가 CachingConfigurer를 등록하면 공통 오류 처리기 대신 그 설정을 쓴다")
+    void backsOffForCustomCachingConfigurer() {
+        CachingConfigurer configurer = new CachingConfigurer() {
+            @Override
+            public CacheErrorHandler errorHandler() {
+                return new SimpleCacheErrorHandler();
+            }
+        };
+        withoutRedis().withBean(CachingConfigurer.class, () -> configurer).run(context -> {
+            assertThat(context.getBean(CachingConfigurer.class)).isSameAs(configurer);
+            assertThatThrownBy(() -> context.getBean(CachedService.class).find("1"))
+                    .isInstanceOf(RedisConnectionFailureException.class);
+        });
+    }
+
+    private ApplicationContextRunner withoutRedis() {
+        return runner.withPropertyValues("spring.cache.type=redis", "REDIS_HOST=localhost", "REDIS_PORT=1")
+                .withUserConfiguration(TestCacheConfig.class)
+                .withBean(CachedService.class);
+    }
+
+    @Test
     @DisplayName("사용자 정의 캐시 Factory와 RedissonClient를 우선한다")
     void backsOffForCustomBeans() {
         ErpCacheConfigurationFactory factory = new ErpCacheConfigurationFactory("custom");
@@ -115,6 +157,21 @@ class ErpRedisAutoConfigurationTest {
                     assertThat(context).hasSingleBean(DistributedLockAspect.class);
                     assertThat(context).hasSingleBean(LettuceConnectionFactory.class);
                 });
+    }
+
+    static class CachedService {
+
+        private int calls;
+
+        @Cacheable(cacheNames = "item-detail", key = "#id")
+        public String find(String id) {
+            return "value-" + ++calls;
+        }
+
+        // beforeInvocation이면 Redis 응답을 기다리므로 연결 오류가 예외로 드러난다.
+        @CacheEvict(cacheNames = "item-detail", key = "#id", beforeInvocation = true)
+        public void evictNow(String id) {
+        }
     }
 
     @Configuration(proxyBeanMethods = false)
